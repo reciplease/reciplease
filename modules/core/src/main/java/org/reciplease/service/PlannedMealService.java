@@ -14,6 +14,7 @@ import org.reciplease.model.PantryAllocation;
 import org.reciplease.model.PantryItem;
 import org.reciplease.model.PlannedIngredient;
 import org.reciplease.model.PlannedMeal;
+import org.reciplease.model.Recipe;
 import org.reciplease.repository.PantryRepository;
 import org.reciplease.repository.PlannedMealRepository;
 import org.reciplease.repository.RecipeRepository;
@@ -38,12 +39,10 @@ public class PlannedMealService {
             final String recipeId,
             final String name,
             final LocalDate date,
-            final List<PlannedIngredient> items) {
-        if (recipeId != null) {
-            recipeRepository
-                    .findById(recipeId)
-                    .orElseThrow(() -> new IllegalArgumentException("Recipe does not exist"));
-        }
+            final List<PlannedIngredient> items,
+            final Integer servings,
+            final Double scaleFactor) {
+        final var recipe = recipeId == null ? null : findRecipe(recipeId);
 
         if (plannedMealRepository.existsByHouseIdAndDateAndName(houseId, date, name)) {
             throw new IllegalArgumentException("A meal named '" + name + "' is already planned for this date");
@@ -51,7 +50,24 @@ public class PlannedMealService {
 
         var resolvedItems = items.stream().map(this::resolveItem).collect(Collectors.toList());
 
-        return plannedMealRepository.save(new PlannedMeal(houseId, recipeId, name, date, resolvedItems));
+        return plannedMealRepository.save(new PlannedMeal(
+                houseId, recipeId, name, date, resolvedItems, servings, resolveScaleFactor(recipe, servings, scaleFactor)));
+    }
+
+    private Recipe findRecipe(final String recipeId) {
+        return recipeRepository
+                .findById(recipeId)
+                .orElseThrow(() -> new IllegalArgumentException("Recipe does not exist"));
+    }
+
+    private double resolveScaleFactor(final Recipe recipe, final Integer servings, final Double scaleFactor) {
+        if (scaleFactor != null) {
+            return scaleFactor;
+        }
+        if (servings != null && recipe != null && recipe.servings() != null && recipe.servings() > 0) {
+            return (double) servings / recipe.servings();
+        }
+        return PlannedMeal.UNSCALED;
     }
 
     public Optional<PlannedMeal> findById(final String id) {
@@ -94,16 +110,14 @@ public class PlannedMealService {
             final String recipeId,
             final String name,
             final LocalDate date,
-            final List<PlannedIngredient> items) {
+            final List<PlannedIngredient> items,
+            final Integer servings,
+            final Double scaleFactor) {
         final var existing = plannedMealRepository
                 .findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Planned meal does not exist"));
 
-        if (recipeId != null) {
-            recipeRepository
-                    .findById(recipeId)
-                    .orElseThrow(() -> new IllegalArgumentException("Recipe does not exist"));
-        }
+        final var recipe = recipeId == null ? null : findRecipe(recipeId);
 
         if (plannedMealRepository.existsByHouseIdAndDateAndNameAndIdNot(existing.houseId(), date, name, id)) {
             throw new IllegalArgumentException("A meal named '" + name + "' is already planned for this date");
@@ -121,7 +135,9 @@ public class PlannedMealService {
                 resolvedItems,
                 existing.createdAt(),
                 existing.updatedAt(),
-                existing.eatenAt());
+                existing.eatenAt(),
+                servings,
+                resolveScaleFactor(recipe, servings, scaleFactor));
 
         return plannedMealRepository.save(updated);
     }

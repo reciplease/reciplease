@@ -55,8 +55,14 @@ public class PlannedMealController {
                 ? List.of()
                 : request.getItems().stream().map(PlannedIngredientDto::toModel).collect(toList());
 
-        final var plannedMeal =
-                plannedMealService.plan(houseId, request.getRecipeId(), request.getName(), request.getDate(), items);
+        final var plannedMeal = plannedMealService.plan(
+                houseId,
+                request.getRecipeId(),
+                request.getName(),
+                request.getDate(),
+                items,
+                request.getServings(),
+                request.getScaleFactor());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(toDto(plannedMeal));
     }
@@ -86,8 +92,14 @@ public class PlannedMealController {
                 ? List.of()
                 : request.getItems().stream().map(PlannedIngredientDto::toModel).collect(toList());
 
-        final var updated =
-                plannedMealService.update(uuid, request.getRecipeId(), request.getName(), request.getDate(), items);
+        final var updated = plannedMealService.update(
+                uuid,
+                request.getRecipeId(),
+                request.getName(),
+                request.getDate(),
+                items,
+                request.getServings(),
+                request.getScaleFactor());
 
         return ResponseEntity.ok(toDto(updated));
     }

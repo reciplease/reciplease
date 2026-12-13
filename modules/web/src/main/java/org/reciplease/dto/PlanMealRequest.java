@@ -2,6 +2,7 @@ package org.reciplease.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -24,4 +25,10 @@ public class PlanMealRequest {
     LocalDate date;
 
     List<PlannedIngredientDto> items;
+
+    @Positive
+    Integer servings;
+
+    @Positive
+    Double scaleFactor;
 }
