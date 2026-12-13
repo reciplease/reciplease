@@ -44,6 +44,9 @@ public class PlannedMealDocument {
 
     private Instant eatenAt;
 
+    private Integer servings;
+    private Double scaleFactor;
+
     public static PlannedMealDocument from(final PlannedMeal plannedMeal) {
         return PlannedMealDocument.builder()
                 .id(plannedMeal.id())
@@ -58,6 +61,8 @@ public class PlannedMealDocument {
                 .createdAt(plannedMeal.createdAt())
                 .updatedAt(plannedMeal.updatedAt())
                 .eatenAt(plannedMeal.eatenAt())
+                .servings(plannedMeal.servings())
+                .scaleFactor(plannedMeal.scaleFactor())
                 .build();
     }
 
@@ -66,6 +71,17 @@ public class PlannedMealDocument {
                 ? List.<PlannedIngredient>of()
                 : items.stream().map(PlannedIngredientDocument::toModel).collect(Collectors.toList());
         return new PlannedMeal(
-                id, createdBy, houseId, recipeId, name, date, resolvedItems, createdAt, updatedAt, eatenAt);
+                id,
+                createdBy,
+                houseId,
+                recipeId,
+                name,
+                date,
+                resolvedItems,
+                createdAt,
+                updatedAt,
+                eatenAt,
+                servings,
+                scaleFactor == null ? PlannedMeal.UNSCALED : scaleFactor);
     }
 }

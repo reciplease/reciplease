@@ -114,7 +114,7 @@ class PlannedMealServiceTest {
                     // amount snapshotted from request; barcode should be filled from the item
                     List.of(new PantryAllocation("item-1", null, 2d)));
 
-            var planned = plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of(plannedIngredient));
+            var planned = plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of(plannedIngredient), null, null);
 
             var saved = planned.items().getFirst().allocations().getFirst();
             assertThat(saved.barcode(), is("111"));
@@ -135,7 +135,7 @@ class PlannedMealServiceTest {
             var plannedIngredient = new PlannedIngredient(
                     bread, List.of(new PantryAllocation("a", null, 2d), new PantryAllocation("b", null, 2d)));
 
-            var planned = plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of(plannedIngredient));
+            var planned = plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of(plannedIngredient), null, null);
 
             assertThat(
                     planned.items().getFirst().allocations(),
@@ -147,10 +147,70 @@ class PlannedMealServiceTest {
         void planSucceedsWithoutRecipe() {
             when(plannedMealRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 
-            var planned = plannedMealService.plan(HOUSE_ID, null, "Leftover rice night", date, List.of());
+            var planned = plannedMealService.plan(HOUSE_ID, null, "Leftover rice night", date, List.of(), null, null);
 
             assertThat(planned.recipeId(), is((String) null));
             assertThat(planned.name(), is("Leftover rice night"));
+        }
+
+        @Test
+        @DisplayName("defaults to an unscaled meal when no servings or factor are given")
+        void planDefaultsToUnscaled() {
+            when(recipeRepository.findById(recipe.id())).thenReturn(Optional.of(recipe));
+            when(plannedMealRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            var planned = plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of(), null, null);
+
+            assertThat(planned.servings(), is((Integer) null));
+            assertThat(planned.scaleFactor(), is(1d));
+        }
+
+        @Test
+        @DisplayName("derives the scale factor from servings relative to the recipe's servings")
+        void planDerivesFactorFromServings() {
+            var fourServings = recipe.toBuilder().servings(4).build();
+            when(recipeRepository.findById(recipe.id())).thenReturn(Optional.of(fourServings));
+            when(plannedMealRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            var planned = plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of(), 6, null);
+
+            assertThat(planned.servings(), is(6));
+            assertThat(planned.scaleFactor(), is(1.5d));
+        }
+
+        @Test
+        @DisplayName("prefers an explicit scale factor over one derived from servings")
+        void planPrefersExplicitFactor() {
+            var fourServings = recipe.toBuilder().servings(4).build();
+            when(recipeRepository.findById(recipe.id())).thenReturn(Optional.of(fourServings));
+            when(plannedMealRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            var planned = plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of(), 6, 2d);
+
+            assertThat(planned.scaleFactor(), is(2d));
+        }
+
+        @Test
+        @DisplayName("keeps the factor at 1 when servings are given but the recipe has none")
+        void planWithServingsButRecipeWithoutServings() {
+            when(recipeRepository.findById(recipe.id())).thenReturn(Optional.of(recipe));
+            when(plannedMealRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            var planned = plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of(), 6, null);
+
+            assertThat(planned.servings(), is(6));
+            assertThat(planned.scaleFactor(), is(1d));
+        }
+
+        @Test
+        @DisplayName("scales a recipe that has no servings by an explicit factor")
+        void planScalesRecipeWithoutServingsByFactor() {
+            when(recipeRepository.findById(recipe.id())).thenReturn(Optional.of(recipe));
+            when(plannedMealRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            var planned = plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of(), null, 0.5d);
+
+            assertThat(planned.scaleFactor(), is(0.5d));
         }
 
         @Test
@@ -159,7 +219,7 @@ class PlannedMealServiceTest {
 
             var exception = assertThrows(
                     IllegalArgumentException.class,
-                    () -> plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of()));
+                    () -> plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of(), null, null));
 
             assertThat(exception.getMessage(), is("Recipe does not exist"));
         }
@@ -173,7 +233,7 @@ class PlannedMealServiceTest {
 
             var exception = assertThrows(
                     IllegalArgumentException.class,
-                    () -> plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of(plannedIngredient)));
+                    () -> plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of(plannedIngredient), null, null));
 
             assertThat(exception.getMessage(), is("Pantry item does not exist"));
         }
@@ -186,7 +246,7 @@ class PlannedMealServiceTest {
 
             var exception = assertThrows(
                     IllegalArgumentException.class,
-                    () -> plannedMealService.plan(HOUSE_ID, null, "Dinner", date, List.of()));
+                    () -> plannedMealService.plan(HOUSE_ID, null, "Dinner", date, List.of(), null, null));
 
             assertThat(exception.getMessage(), is("A meal named 'Dinner' is already planned for this date"));
         }
@@ -219,11 +279,44 @@ class PlannedMealServiceTest {
 
             var plannedIngredient = new PlannedIngredient(bread, List.of(new PantryAllocation("item-1", null, 2d)));
 
-            var updated = plannedMealService.update("meal-1", recipe.id(), "Dinner", date, List.of(plannedIngredient));
+            var updated = plannedMealService.update("meal-1", recipe.id(), "Dinner", date, List.of(plannedIngredient), null, null);
 
             assertThat(updated.id(), is("meal-1"));
             assertThat(updated.createdBy(), is("owner"));
             assertThat(updated.items().getFirst().allocations().getFirst().barcode(), is("111"));
+        }
+
+        @Test
+        @DisplayName("replaces the stored servings and scale factor")
+        void updateReplacesScale() {
+            var existing = new PlannedMeal(
+                    null, null, HOUSE_ID, recipe.id(), "Dinner", date, List.of(), null, null, null, 2, 2d);
+
+            when(plannedMealRepository.findById("meal-1")).thenReturn(Optional.of(existing));
+            when(recipeRepository.findById(recipe.id()))
+                    .thenReturn(Optional.of(recipe.toBuilder().servings(2).build()));
+            when(plannedMealRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            var updated = plannedMealService.update("meal-1", recipe.id(), "Dinner", date, List.of(), 3, null);
+
+            assertThat(updated.servings(), is(3));
+            assertThat(updated.scaleFactor(), is(1.5d));
+        }
+
+        @Test
+        @DisplayName("resets to unscaled when an update omits servings and factor")
+        void updateWithoutScaleResetsToUnscaled() {
+            var existing = new PlannedMeal(
+                    null, null, HOUSE_ID, recipe.id(), "Dinner", date, List.of(), null, null, null, 2, 2d);
+
+            when(plannedMealRepository.findById("meal-1")).thenReturn(Optional.of(existing));
+            when(recipeRepository.findById(recipe.id())).thenReturn(Optional.of(recipe));
+            when(plannedMealRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            var updated = plannedMealService.update("meal-1", recipe.id(), "Dinner", date, List.of(), null, null);
+
+            assertThat(updated.servings(), is((Integer) null));
+            assertThat(updated.scaleFactor(), is(1d));
         }
 
         @Test
@@ -232,7 +325,7 @@ class PlannedMealServiceTest {
 
             var exception = assertThrows(
                     IllegalArgumentException.class,
-                    () -> plannedMealService.update("ghost", null, "Dinner", date, List.of()));
+                    () -> plannedMealService.update("ghost", null, "Dinner", date, List.of(), null, null));
 
             assertThat(exception.getMessage(), is("Planned meal does not exist"));
         }
@@ -246,7 +339,7 @@ class PlannedMealServiceTest {
 
             var exception = assertThrows(
                     IllegalArgumentException.class,
-                    () -> plannedMealService.update("meal-1", "ghost-recipe", "Dinner", date, List.of()));
+                    () -> plannedMealService.update("meal-1", "ghost-recipe", "Dinner", date, List.of(), null, null));
 
             assertThat(exception.getMessage(), is("Recipe does not exist"));
         }
@@ -261,7 +354,7 @@ class PlannedMealServiceTest {
 
             var exception = assertThrows(
                     IllegalArgumentException.class,
-                    () -> plannedMealService.update("meal-1", null, "Lunch", date, List.of()));
+                    () -> plannedMealService.update("meal-1", null, "Lunch", date, List.of(), null, null));
 
             assertThat(exception.getMessage(), is("A meal named 'Lunch' is already planned for this date"));
         }

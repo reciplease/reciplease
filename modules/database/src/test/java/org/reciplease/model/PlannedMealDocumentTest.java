@@ -64,6 +64,35 @@ class PlannedMealDocumentTest {
     }
 
     @Test
+    @DisplayName("round-trips servings and scale factor")
+    void roundTripsScale() {
+        var plannedMeal = new PlannedMeal(
+                "house-1", "recipe-1", "Dinner", LocalDate.of(2026, 6, 6), List.of(), 6, 1.5d);
+
+        var document = PlannedMealDocument.from(plannedMeal);
+
+        assertThat(document.getServings(), is(6));
+        assertThat(document.getScaleFactor(), is(1.5d));
+        assertThat(document.toModel().servings(), is(6));
+        assertThat(document.toModel().scaleFactor(), is(1.5d));
+    }
+
+    @Test
+    @DisplayName("legacy documents without a scale factor load as unscaled")
+    void legacyDocumentIsUnscaled() {
+        var document = PlannedMealDocument.builder()
+                .id("planned-1")
+                .name("Dinner")
+                .date(LocalDate.of(2026, 6, 6))
+                .build();
+
+        var plannedMeal = document.toModel();
+
+        assertThat(plannedMeal.servings(), is(nullValue()));
+        assertThat(plannedMeal.scaleFactor(), is(1d));
+    }
+
+    @Test
     @DisplayName("round-trips to model when items is null")
     void toModelWithNullItems() {
         var document = PlannedMealDocument.builder()

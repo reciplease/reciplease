@@ -42,6 +42,11 @@ public class PlannedMealDto {
     @Schema(accessMode = Schema.AccessMode.READ_ONLY, requiredMode = REQUIRED)
     Instant eatenAt;
 
+    Integer servings;
+
+    @Schema(requiredMode = REQUIRED)
+    double scaleFactor;
+
     /** {@code recipe} is null when the meal has no {@code recipeId}, or the caller doesn't resolve one. */
     public static PlannedMealDto from(final PlannedMeal plannedMeal, final Recipe recipe) {
         return PlannedMealDto.builder()
@@ -54,6 +59,8 @@ public class PlannedMealDto {
                         .map(PlannedIngredientDto::from)
                         .collect(Collectors.toList()))
                 .eatenAt(plannedMeal.eatenAt())
+                .servings(plannedMeal.servings())
+                .scaleFactor(plannedMeal.scaleFactor())
                 .build();
     }
 }

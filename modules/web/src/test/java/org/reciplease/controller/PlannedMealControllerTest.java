@@ -2,6 +2,7 @@ package org.reciplease.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -88,7 +89,9 @@ class PlannedMealControllerTest {
                         eq("recipe-1"),
                         eq("Dinner"),
                         eq(LocalDate.of(2026, 6, 6)),
-                        org.mockito.ArgumentMatchers.anyList()))
+                        org.mockito.ArgumentMatchers.anyList(),
+                        isNull(),
+                        isNull()))
                 .thenReturn(planned);
         when(recipeService.findById("recipe-1")).thenReturn(Optional.of(recipe));
 
@@ -116,7 +119,8 @@ class PlannedMealControllerTest {
     void planWithoutRecipeOrItems() throws Exception {
         var planned = new PlannedMeal(HOUSE_ID, null, "Leftover rice night", LocalDate.of(2026, 6, 6), List.of());
 
-        when(plannedMealService.plan(HOUSE_ID, null, "Leftover rice night", LocalDate.of(2026, 6, 6), List.of()))
+        when(plannedMealService.plan(
+                        HOUSE_ID, null, "Leftover rice night", LocalDate.of(2026, 6, 6), List.of(), null, null))
                 .thenReturn(planned);
 
         var body = "{\"name\":\"Leftover rice night\",\"date\":\"2026-06-06\"}";
@@ -129,6 +133,58 @@ class PlannedMealControllerTest {
                 .andExpect(jsonPath("$.name").value("Leftover rice night"))
                 .andExpect(jsonPath("$.recipe").doesNotExist())
                 .andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    @DisplayName("passes servings and scale factor to the service and returns them")
+    void planWithScale() throws Exception {
+        var planned = new PlannedMeal(HOUSE_ID, null, "Dinner", LocalDate.of(2026, 6, 6), List.of(), 6, 1.5d);
+
+        when(plannedMealService.plan(HOUSE_ID, null, "Dinner", LocalDate.of(2026, 6, 6), List.of(), 6, 1.5d))
+                .thenReturn(planned);
+
+        var body = "{\"name\":\"Dinner\",\"date\":\"2026-06-06\",\"servings\":6,\"scaleFactor\":1.5}";
+
+        mockMvc.perform(post("/api/planned-meals")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.servings").value(6))
+                .andExpect(jsonPath("$.scaleFactor").value(1.5));
+    }
+
+    @Test
+    @DisplayName("returns an unscaled factor of 1 for a meal planned without scaling")
+    void planWithoutScaleReturnsUnscaledFactor() throws Exception {
+        var planned = new PlannedMeal(HOUSE_ID, null, "Dinner", LocalDate.of(2026, 6, 6), List.of());
+
+        when(plannedMealService.plan(HOUSE_ID, null, "Dinner", LocalDate.of(2026, 6, 6), List.of(), null, null))
+                .thenReturn(planned);
+
+        var body = "{\"name\":\"Dinner\",\"date\":\"2026-06-06\"}";
+
+        mockMvc.perform(post("/api/planned-meals")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.servings").doesNotExist())
+                .andExpect(jsonPath("$.scaleFactor").value(1.0));
+    }
+
+    @Test
+    @DisplayName("rejects a plan request with non-positive servings or scale factor")
+    void planRejectsNonPositiveScale() throws Exception {
+        for (var body : List.of(
+                "{\"name\":\"Dinner\",\"date\":\"2026-06-06\",\"servings\":0}",
+                "{\"name\":\"Dinner\",\"date\":\"2026-06-06\",\"scaleFactor\":-1}")) {
+            mockMvc.perform(post("/api/planned-meals")
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
     }
 
     @Test
@@ -216,7 +272,9 @@ class PlannedMealControllerTest {
                         eq("recipe-1"),
                         eq("Supper"),
                         eq(LocalDate.of(2026, 6, 6)),
-                        org.mockito.ArgumentMatchers.anyList()))
+                        org.mockito.ArgumentMatchers.anyList(),
+                        isNull(),
+                        isNull()))
                 .thenReturn(updated);
 
         var body = "{\"recipeId\":\"recipe-1\",\"name\":\"Supper\",\"date\":\"2026-06-06\"}";
@@ -242,7 +300,7 @@ class PlannedMealControllerTest {
                         .content(body))
                 .andExpect(status().isNotFound());
 
-        verify(plannedMealService, never()).update(any(), any(), any(), any(), any());
+        verify(plannedMealService, never()).update(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -271,7 +329,7 @@ class PlannedMealControllerTest {
                         .content(body))
                 .andExpect(status().isNotFound());
 
-        verify(plannedMealService, never()).update(any(), any(), any(), any(), any());
+        verify(plannedMealService, never()).update(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
