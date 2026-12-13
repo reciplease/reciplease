@@ -8,6 +8,33 @@ description: Adds a recipe (from a URL or pasted text) to a Reciplease house via
 Creates a recipe on the live backend (`https://app.reciplease.org`) through its
 REST API. Never write to MongoDB directly.
 
+## 0. Ask first: owner and sharing
+
+Before doing anything else, ask the user both of these (skip one only if they
+already answered it explicitly):
+
+1. **Who owns the recipe?** Only the owner can later edit or delete it.
+2. **Which houses should it be shared with?**
+
+How the answers map onto the backend, since recipes have no `houseId` field:
+
+- A recipe's owner is whoever authenticated the create call. A recipe is visible
+  to its owner, to anyone who shares a house with the owner (the owner's house
+  members), and to everyone if `isPublic` is true.
+- An API key authenticates as a service account named `apikey:<keyId>`, which is
+  not a house member. A recipe created with a key is therefore owned by that
+  key, and (from reading `RecipeService.visibleOwnerIds`) is not automatically
+  visible to the house's human members unless `isPublic` is true. Tell the user
+  this, and offer `isPublic: true`, or creating the recipe as a real user, when
+  they want house members to see it.
+- "Shared with houses" therefore means: the owner is a member of those houses.
+  There is no per-recipe share list. If the owner isn't in a house the user
+  named, say so rather than implying the recipe will appear there.
+- Pick the API key of a house the owner belongs to; if several houses were named,
+  say that one recipe is shared with all of the owner's houses, not selectively.
+
+Confirm the owner, houses and `isPublic` back to the user before posting.
+
 ## Credentials
 
 Each house has its own API key (House settings → API keys in the web app). Keys
