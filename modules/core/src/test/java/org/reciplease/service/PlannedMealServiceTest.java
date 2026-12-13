@@ -203,6 +203,29 @@ class PlannedMealServiceTest {
         }
 
         @Test
+        @DisplayName("keeps the factor at 1 when the recipe's servings are zero")
+        void planWithRecipeServingsOfZero() {
+            var zeroServings = recipe.toBuilder().servings(0).build();
+            when(recipeRepository.findById(recipe.id())).thenReturn(Optional.of(zeroServings));
+            when(plannedMealRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            var planned = plannedMealService.plan(HOUSE_ID, recipe.id(), "Dinner", date, List.of(), 6, null);
+
+            assertThat(planned.scaleFactor(), is(1d));
+        }
+
+        @Test
+        @DisplayName("keeps the factor at 1 when servings are given for a meal without a recipe")
+        void planWithServingsAndNoRecipe() {
+            when(plannedMealRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            var planned = plannedMealService.plan(HOUSE_ID, null, "Dinner", date, List.of(), 6, null);
+
+            assertThat(planned.servings(), is(6));
+            assertThat(planned.scaleFactor(), is(1d));
+        }
+
+        @Test
         @DisplayName("scales a recipe that has no servings by an explicit factor")
         void planScalesRecipeWithoutServingsByFactor() {
             when(recipeRepository.findById(recipe.id())).thenReturn(Optional.of(recipe));
