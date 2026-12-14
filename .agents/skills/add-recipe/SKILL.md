@@ -55,7 +55,11 @@ grep -o '^RECIPLEASE_[A-Z0-9_]*_API_KEY' ~/.config/reciplease/secrets.env
 ```
 
 A key authenticates as `Authorization: Bearer rcpl_...` and is already scoped to
-its house, so no house header is needed.
+its house. Recipe endpoints need no house header, but house-scoped endpoints such
+as planned meals (`/api/planned-meals`) require an `X-RCPLS-House-Id: <houseId>`
+header even for keys; without it they answer a bare `400`. The house id is an
+account identifier — keep it out of this repo; look it up from the app (House
+settings) or from an existing resource.
 
 **Always send a `User-Agent` such as `curl/8.0`.** Cloudflare in front of the API
 rejects default Python/other library user agents with `403 error code: 1010`.
@@ -118,3 +122,28 @@ and id to the user, never the key.
 curl -s -H "User-Agent: curl/8.0" -H "Authorization: Bearer $RECIPLEASE_<HOUSE>_API_KEY" \
   https://app.reciplease.org/api/recipes/<recipeId>
 ```
+
+## 5. Planned meals (optional follow-up)
+
+When the user wants a recipe (or a meal plan) turned into planned meals,
+`POST /api/planned-meals` with `X-RCPLS-House-Id` set (see Credentials). Body:
+
+```json
+{
+  "recipeId": "<optional, link an existing recipe>",
+  "name": "Brunch",
+  "date": "2026-12-19",
+  "items": [
+    {"ingredient": {"name": "Boursin", "measure": "item", "amount": 1}, "allocations": []}
+  ]
+}
+```
+
+- The key must have the OWNER role for the house.
+- `name` must be unique per house and date; the API rejects duplicates with a 400.
+- `items` is optional. Use `allocations: []` when there is no pantry mapping;
+  unmeasured items go in as `{measure: "item", amount: 1}`.
+- A restaurant meal or anything that isn't cooked from a recipe is not a
+  planned meal — skip it unless the user asks otherwise.
+- Read them back with `GET /api/planned-meals?start=<date>&end=<date>`.
+
