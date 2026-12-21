@@ -6,10 +6,10 @@ import java.util.Objects;
 
 /**
  * A shopping-trip capture awaiting digitisation into an {@link PantryItem}. Created during
- * the fast "add a whole shop" loop, which records at most a photo of the barcode plus photos
+ * the fast "add a whole shop" loop, which records the barcode as read live by the browser (and
+ * optionally a photo of it, decoded later in the browser if the live read failed) plus photos
  * of the printed expiration date and the pack measure/size — every field is optional because each
- * capture step can be skipped. The barcode itself is decoded later, during processing, rather
- * than in real time while shopping. The item's existence is what marks it as pending; completing
+ * capture step can be skipped. The item's existence is what marks it as pending; completing
  * it creates a real {@link PantryItem} and deletes this one.
  */
 public record PendingPantryItem(
@@ -17,12 +17,7 @@ public record PendingPantryItem(
         String createdBy,
         String houseId,
         byte[] barcodeImage,
-        // A decoded barcode from before the capture flow switched from live scanning to a photo
-        // (see barcodeImage). Read-only: new captures never set this, only old Mongo documents
-        // still have it. Kept so those items aren't left without any barcode at all — the frontend
-        // uses it in place of decoding a photo when there isn't one. Remove once no pending items
-        // predating that change are left in the collection.
-        String legacyBarcode,
+        String barcode,
         byte[] expirationImage,
         byte[] measureImage,
         Instant createdAt,
@@ -45,7 +40,7 @@ public record PendingPantryItem(
             final String createdBy,
             final String houseId,
             final byte[] barcodeImage,
-            final String legacyBarcode,
+            final String barcode,
             final byte[] expirationImage,
             final byte[] measureImage,
             final Instant createdAt,
@@ -55,7 +50,7 @@ public record PendingPantryItem(
                 createdBy,
                 houseId,
                 barcodeImage,
-                legacyBarcode,
+                barcode,
                 expirationImage,
                 measureImage,
                 createdAt,
@@ -69,7 +64,7 @@ public record PendingPantryItem(
                 createdBy,
                 houseId,
                 barcodeImage,
-                legacyBarcode,
+                barcode,
                 expirationImage,
                 measureImage,
                 createdAt,
@@ -91,7 +86,7 @@ public record PendingPantryItem(
                 && Objects.equals(createdBy, other.createdBy)
                 && Objects.equals(houseId, other.houseId)
                 && Arrays.equals(barcodeImage, other.barcodeImage)
-                && Objects.equals(legacyBarcode, other.legacyBarcode)
+                && Objects.equals(barcode, other.barcode)
                 && Arrays.equals(expirationImage, other.expirationImage)
                 && Arrays.equals(measureImage, other.measureImage)
                 && Objects.equals(createdAt, other.createdAt)
@@ -106,7 +101,7 @@ public record PendingPantryItem(
                 createdBy,
                 houseId,
                 Arrays.hashCode(barcodeImage),
-                legacyBarcode,
+                barcode,
                 Arrays.hashCode(expirationImage),
                 Arrays.hashCode(measureImage),
                 createdAt,

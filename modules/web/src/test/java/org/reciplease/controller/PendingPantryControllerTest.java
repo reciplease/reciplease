@@ -27,7 +27,9 @@ import org.reciplease.configuration.WithHouseOwner;
 import org.reciplease.model.PantryItem;
 import org.reciplease.model.PendingPantryItem;
 import org.reciplease.service.PantryService;
+import org.reciplease.model.PendingSuggestion;
 import org.reciplease.service.PendingPantryService;
+import org.reciplease.service.PendingSuggestionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -50,6 +52,9 @@ class PendingPantryControllerTest {
 
     @MockitoBean
     PantryService pantryService;
+
+    @MockitoBean
+    PendingSuggestionService suggestionService;
 
     @MockitoBean(name = "houseAccess")
     HouseAccess houseAccess;
@@ -107,6 +112,49 @@ class PendingPantryControllerTest {
                                                 expirationImageBase64,
                                                 measureImageBase64),
                                 true));
+    }
+
+    @Test
+    @DisplayName("create stores the live-scanned barcode and asks for a suggestion from the photos")
+    void shouldStoreBarcodeAndRequestSuggestion() throws Exception {
+        var requestItem = new PendingPantryItem(
+                null, null, HOUSE_ID, null, "5012345678900", expirationImageBytes, measureImageBytes, null, null, null);
+        var savedItem = requestItem.withId(PENDING_ID);
+        when(pendingPantryService.save(requestItem)).thenReturn(savedItem);
+        when(suggestionService.find(PENDING_ID)).thenReturn(Optional.of(PendingSuggestion.pending(PENDING_ID)));
+
+        mockMvc.perform(post("/api/pantry/pending")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "barcode": "5012345678900",
+                                  "expirationImage": "%s",
+                                  "measureImage": "%s"
+                                }""".formatted(expirationImageBase64, measureImageBase64)))
+                .andExpect(status().isCreated())
+                .andExpect(content().json("""
+                        {"uuid": "%s", "barcode": "5012345678900", "suggestion": {"status": "PENDING"}}"""
+                        .formatted(PENDING_ID)));
+
+        verify(suggestionService).request(savedItem);
+    }
+
+    @Test
+    @DisplayName("listing includes each item's suggestion")
+    void listIncludesSuggestions() throws Exception {
+        var item = new PendingPantryItem(PENDING_ID, null, HOUSE_ID, null, expirationImageBytes, null);
+        when(pendingPantryService.findAll(HOUSE_ID)).thenReturn(List.of(item));
+        when(suggestionService.findAll(List.of(PENDING_ID)))
+                .thenReturn(List.of(PendingSuggestion.pending(PENDING_ID)
+                        .ready(LocalDate.of(2027, Month.MARCH, 12), "g", 400d)));
+
+        mockMvc.perform(get("/api/pantry/pending"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        [{"uuid": "%s", "suggestion":
+                          {"status": "READY", "expiration": "2027-03-12", "measure": "g", "amount": 400.0}}]"""
+                        .formatted(PENDING_ID)));
     }
 
     @Test

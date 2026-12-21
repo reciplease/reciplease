@@ -42,6 +42,10 @@
       <groupId>org.reciplease</groupId>
       <artifactId>open-food-facts</artifactId>
     </dependency>
+    <dependency>
+      <groupId>org.reciplease</groupId>
+      <artifactId>llm-queue</artifactId>
+    </dependency>
 
     <!-- Secret Manager starter removed: secrets are injected as plain env vars,
          which Spring Boot relaxed binding picks up automatically. The starter

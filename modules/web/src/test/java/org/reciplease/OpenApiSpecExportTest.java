@@ -31,6 +31,7 @@ import org.reciplease.service.GoogleHealthAdapter;
 import org.reciplease.service.InviteService;
 import org.reciplease.service.PantryService;
 import org.reciplease.service.PendingPantryService;
+import org.reciplease.service.PendingSuggestionService;
 import org.reciplease.service.PlannedMealService;
 import org.reciplease.service.RecipeService;
 import org.reciplease.service.RefreshTokenService;
@@ -84,6 +85,9 @@ class OpenApiSpecExportTest {
 
     @MockitoBean
     private PendingPantryService pendingPantryService;
+
+    @MockitoBean
+    private PendingSuggestionService pendingSuggestionService;
 
     @MockitoBean
     private HouseRepository houseRepository;

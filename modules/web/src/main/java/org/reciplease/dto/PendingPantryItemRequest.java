@@ -18,6 +18,9 @@ public class PendingPantryItemRequest {
 
     byte[] barcodeImage;
 
+    @Size(max = 64)
+    String barcode;
+
     byte[] expirationImage;
 
     byte[] measureImage;
@@ -26,6 +29,6 @@ public class PendingPantryItemRequest {
     // header, and the id comes from the server on create; neither is accepted from the body.
     public PendingPantryItem toEntity(final String houseId) {
         return new PendingPantryItem(
-                null, null, houseId, barcodeImage, null, expirationImage, measureImage, null, null, scanId);
+                null, null, houseId, barcodeImage, barcode, expirationImage, measureImage, null, null, scanId);
     }
 }

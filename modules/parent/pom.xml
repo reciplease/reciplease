@@ -66,6 +66,11 @@
         <artifactId>open-food-facts</artifactId>
         <version>${revision}</version>
       </dependency>
+      <dependency>
+        <groupId>org.reciplease</groupId>
+        <artifactId>llm-queue</artifactId>
+        <version>${revision}</version>
+      </dependency>
 
       <dependency>
         <groupId>org.springdoc</groupId>

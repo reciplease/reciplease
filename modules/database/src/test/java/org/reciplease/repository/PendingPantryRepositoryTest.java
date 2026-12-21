@@ -52,15 +52,15 @@ class PendingPantryRepositoryTest {
     }
 
     @Test
-    @DisplayName("reads a pre-migration document's \"barcode\" string field as legacyBarcode, not barcodeImage")
-    void shouldReadLegacyBarcodeFromPreMigrationDocument() {
+    @DisplayName("reads a document's \"barcode\" string field as barcode, not barcodeImage")
+    void shouldReadBarcodeStringField() {
         mongoTemplate
                 .getCollection("pendingPantry")
                 .insertOne(new Document().append("houseId", HOUSE_ID).append("barcode", "5012345678900"));
 
         var found = pendingPantryRepository.findAllByHouseId(HOUSE_ID);
 
-        assertThat(found.get(0).legacyBarcode(), is("5012345678900"));
+        assertThat(found.get(0).barcode(), is("5012345678900"));
         assertThat(found.get(0).barcodeImage(), is(nullValue()));
     }
 

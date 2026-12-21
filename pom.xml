@@ -24,6 +24,7 @@
     <module>modules/database</module>
     <module>modules/google-health</module>
     <module>modules/open-food-facts</module>
+    <module>modules/llm-queue</module>
     <module>modules/web</module>
     <module>modules/dist</module>
     <module>modules/features</module>

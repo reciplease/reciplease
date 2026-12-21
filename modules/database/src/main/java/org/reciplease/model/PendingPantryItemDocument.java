@@ -10,7 +10,6 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
 
 @Document("pendingPantry")
 @Builder
@@ -25,11 +24,7 @@ public class PendingPantryItemDocument {
     private String houseId;
     private String scanId;
     private byte[] barcodeImage;
-    // Predates barcodeImage — a decoded barcode string from when capture scanned live instead of
-    // taking a photo. Still named "barcode" in Mongo (the pre-existing field), read here under a
-    // clearer name; never written by new saves. See PendingPantryItem.legacyBarcode.
-    @Field("barcode")
-    private String legacyBarcode;
+    private String barcode;
 
     private byte[] expirationImage;
     private byte[] measureImage;
@@ -49,7 +44,7 @@ public class PendingPantryItemDocument {
                 .houseId(item.houseId())
                 .scanId(item.scanId())
                 .barcodeImage(item.barcodeImage())
-                .legacyBarcode(item.legacyBarcode())
+                .barcode(item.barcode())
                 .expirationImage(item.expirationImage())
                 .measureImage(item.measureImage())
                 .createdBy(item.createdBy())
@@ -64,7 +59,7 @@ public class PendingPantryItemDocument {
                 createdBy,
                 houseId,
                 barcodeImage,
-                legacyBarcode,
+                barcode,
                 expirationImage,
                 measureImage,
                 createdAt,

@@ -9,6 +9,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Value;
 import org.reciplease.model.PendingPantryItem;
+import org.reciplease.model.PendingSuggestion;
 
 @Value
 @AllArgsConstructor
@@ -26,27 +27,32 @@ public class PendingPantryItemDto {
     String scanId;
 
     byte[] barcodeImage;
-    // Read-only echo of a pre-existing decoded barcode for items captured before barcodeImage
-    // existed — see PendingPantryItem.legacyBarcode. Never accepted on create (absent from
-    // toEntity below), so this can only ever be non-null on an item this API didn't create.
-    @Schema(accessMode = Schema.AccessMode.READ_ONLY)
-    String legacyBarcode;
+
+    String barcode;
 
     byte[] expirationImage;
     byte[] measureImage;
+
+    @Schema(accessMode = Schema.AccessMode.READ_ONLY)
+    PendingSuggestionDto suggestion;
 
     @Schema(accessMode = Schema.AccessMode.READ_ONLY, requiredMode = REQUIRED)
     Instant updatedAt;
 
     public static PendingPantryItemDto from(final PendingPantryItem item) {
+        return from(item, null);
+    }
+
+    public static PendingPantryItemDto from(final PendingPantryItem item, final PendingSuggestion suggestion) {
         return PendingPantryItemDto.builder()
                 .uuid(item.id())
                 .houseId(item.houseId())
                 .scanId(item.scanId())
                 .barcodeImage(item.barcodeImage())
-                .legacyBarcode(item.legacyBarcode())
+                .barcode(item.barcode())
                 .expirationImage(item.expirationImage())
                 .measureImage(item.measureImage())
+                .suggestion(suggestion == null ? null : PendingSuggestionDto.from(suggestion))
                 .updatedAt(item.updatedAt())
                 .build();
     }

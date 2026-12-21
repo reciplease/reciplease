@@ -15,10 +15,11 @@ import org.reciplease.validation.ValidationTest;
 class PendingPantryItemRequestTest {
 
     @Test
-    @DisplayName("create entity from request without taking an id or barcode from the body")
+    @DisplayName("create entity from request without taking an id from the body")
     void toEntity() {
         var itemRequest = PendingPantryItemRequest.builder()
                 .scanId("scan-1")
+                .barcode("5012345678900")
                 .barcodeImage(new byte[] {1})
                 .expirationImage(new byte[] {2})
                 .measureImage(new byte[] {3})
@@ -32,7 +33,7 @@ class PendingPantryItemRequestTest {
         assertThat(item.barcodeImage(), is(itemRequest.getBarcodeImage()));
         assertThat(item.expirationImage(), is(itemRequest.getExpirationImage()));
         assertThat(item.measureImage(), is(itemRequest.getMeasureImage()));
-        assertThat(item.legacyBarcode(), is(nullValue()));
+        assertThat(item.barcode(), is("5012345678900"));
     }
 
     @Test

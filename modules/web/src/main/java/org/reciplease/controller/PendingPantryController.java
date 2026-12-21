@@ -1,11 +1,13 @@
 package org.reciplease.controller;
 
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toMap;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.reciplease.configuration.CurrentHouse;
@@ -18,7 +20,9 @@ import org.reciplease.dto.PantryItemRequest;
 import org.reciplease.dto.PendingPantryItemDto;
 import org.reciplease.dto.PendingPantryItemRequest;
 import org.reciplease.dto.PendingPantryReceiptDto;
+import org.reciplease.model.PendingSuggestion;
 import org.reciplease.service.PendingPantryService;
+import org.reciplease.service.PendingSuggestionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -42,6 +46,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PendingPantryController {
 
     final PendingPantryService pendingPantryService;
+    final PendingSuggestionService suggestionService;
     final HouseAccess houseAccess;
 
     @PostMapping
@@ -50,7 +55,9 @@ public class PendingPantryController {
     public ResponseEntity<PendingPantryItemDto> create(
             @CurrentHouse final String houseId, @Valid @RequestBody final PendingPantryItemRequest itemRequest) {
         final var savedItem = pendingPantryService.save(itemRequest.toEntity(houseId));
-        return ResponseEntity.status(HttpStatus.CREATED).body(PendingPantryItemDto.from(savedItem));
+        suggestionService.request(savedItem);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(PendingPantryItemDto.from(savedItem, suggestionService.find(savedItem.id()).orElse(null)));
     }
 
     @PostMapping("bulk")
@@ -65,6 +72,7 @@ public class PendingPantryController {
         }
         final var receipts = request.getItems().stream()
                 .map(item -> pendingPantryService.save(item.toEntity(houseId)))
+                .peek(suggestionService::request)
                 .map(PendingPantryReceiptDto::from)
                 .collect(toList());
         return ResponseEntity.ok(receipts);
@@ -74,8 +82,13 @@ public class PendingPantryController {
     @HouseMember
     @Operation(operationId = "findAllPendingPantryItems")
     public ResponseEntity<List<PendingPantryItemDto>> findAll(@CurrentHouse final String houseId) {
-        final List<PendingPantryItemDto> items = pendingPantryService.findAll(houseId).stream()
-                .map(PendingPantryItemDto::from)
+        final var pending = pendingPantryService.findAll(houseId);
+        final Map<String, PendingSuggestion> suggestions = suggestionService
+                .findAll(pending.stream().map(item -> item.id()).toList())
+                .stream()
+                .collect(toMap(PendingSuggestion::pendingId, suggestion -> suggestion));
+        final List<PendingPantryItemDto> items = pending.stream()
+                .map(item -> PendingPantryItemDto.from(item, suggestions.get(item.id())))
                 .collect(toList());
 
         return ResponseEntity.ok(items);
@@ -88,7 +101,7 @@ public class PendingPantryController {
         final Optional<PendingPantryItemDto> foundItem = pendingPantryService
                 .findById(uuid)
                 .filter(houseAccess::belongsToHeaderHouse)
-                .map(PendingPantryItemDto::from);
+                .map(item -> PendingPantryItemDto.from(item, suggestionService.find(item.id()).orElse(null)));
 
         return ResponseEntity.of(foundItem);
     }
@@ -103,6 +116,7 @@ public class PendingPantryController {
         }
 
         pendingPantryService.deleteById(uuid);
+        suggestionService.discard(uuid);
         return ResponseEntity.noContent().build();
     }
 
@@ -119,6 +133,7 @@ public class PendingPantryController {
         }
 
         final var savedItem = pendingPantryService.complete(uuid, itemRequest.toEntity(houseId));
+        suggestionService.discard(uuid);
         return ResponseEntity.status(HttpStatus.CREATED).body(PantryItemDto.from(savedItem));
     }
 }

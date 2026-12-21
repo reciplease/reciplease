@@ -75,6 +75,7 @@ public class CloudWebSecurityConfig {
                         "/api/auth/exchange",
                         "/api/auth/refresh",
                         "/api/auth/logout",
+                        "/api/llm/callback",
                         "/api/passkey/signup/**",
                         "/api/passkey/login/**")
                 .sessionManagement(session -> session.sessionCreationPolicy(STATELESS))
