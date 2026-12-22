@@ -18,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.reciplease.model.FoodCatalogEntry;
 import org.reciplease.model.PendingPantryItem;
 import org.reciplease.model.PendingSuggestion;
 import org.reciplease.model.PendingSuggestion.Field;
@@ -35,11 +36,14 @@ class PendingSuggestionServiceTest {
     @Mock
     SuggestionJobPort jobPort;
 
+    @Mock
+    FoodCatalogPort foodCatalog;
+
     PendingSuggestionService service;
 
     @BeforeEach
     void setUp() {
-        service = new PendingSuggestionService(repository, Optional.of(jobPort));
+        service = new PendingSuggestionService(repository, Optional.of(jobPort), foodCatalog);
     }
 
     private static PendingPantryItem item(final byte[] expiration, final byte[] measure) {
@@ -62,12 +66,27 @@ class PendingSuggestionServiceTest {
     void requestSubmits() {
         when(repository.findByPendingId("p1")).thenReturn(Optional.empty());
         when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
-        when(jobPort.submit("p1", PHOTO, null)).thenReturn(true);
+        when(jobPort.submit("p1", PHOTO, null, null)).thenReturn(true);
 
         service.request(item(PHOTO, null));
 
         verify(repository).save(PendingSuggestion.pending("p1", Set.of(Field.EXPIRATION)));
-        verify(jobPort).submit("p1", PHOTO, null);
+        verify(jobPort).submit("p1", PHOTO, null, null);
+    }
+
+    @Test
+    @DisplayName("request tells the model what the barcode says the product is")
+    void requestPassesProductHint() {
+        var withBarcode = new PendingPantryItem("p1", null, "house-1", null, "5000157143365", PHOTO, null, null, null, null);
+        when(repository.findByPendingId("p1")).thenReturn(Optional.empty());
+        when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(foodCatalog.lookupByBarcode("5000157143365"))
+                .thenReturn(Optional.of(new FoodCatalogEntry("5000157143365", "Mayo Ketchup Sauce", "Heinz", null, "425 g")));
+        when(jobPort.submit("p1", PHOTO, null, "Mayo Ketchup Sauce (Heinz), pack size 425 g")).thenReturn(true);
+
+        service.request(withBarcode);
+
+        verify(jobPort).submit("p1", PHOTO, null, "Mayo Ketchup Sauce (Heinz), pack size 425 g");
     }
 
     @Test
@@ -75,7 +94,7 @@ class PendingSuggestionServiceTest {
     void requestFailsWhenQueueUnavailable() {
         when(repository.findByPendingId("p1")).thenReturn(Optional.empty());
         when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
-        when(jobPort.submit("p1", PHOTO, PHOTO)).thenThrow(new IllegalStateException("down"));
+        when(jobPort.submit("p1", PHOTO, PHOTO, null)).thenThrow(new IllegalStateException("down"));
 
         service.request(item(PHOTO, PHOTO));
 
@@ -90,9 +109,9 @@ class PendingSuggestionServiceTest {
         service.request(item(null, new byte[0]));
         when(repository.findByPendingId("p1")).thenReturn(Optional.of(PendingSuggestion.pending("p1", Set.of(Field.MEASURE))));
         service.request(item(PHOTO, null));
-        new PendingSuggestionService(repository, Optional.empty()).request(item(PHOTO, null));
+        new PendingSuggestionService(repository, Optional.empty(), foodCatalog).request(item(PHOTO, null));
 
-        verify(jobPort, never()).submit(any(), any(), any());
+        verify(jobPort, never()).submit(any(), any(), any(), any());
         verify(repository, never()).save(any());
     }
 
@@ -123,7 +142,18 @@ class PendingSuggestionServiceTest {
     }
 
     @Test
-    @DisplayName("an unreadable measure is stored as nothing read")
+    @DisplayName("'1 item', as the model answers when no quantity is printed, is stored as one item")
+    void singleItem() {
+        stubExisting(PendingSuggestion.pending("p1", Set.of(Field.MEASURE)));
+        service.completeQuantity("p1", "1 item");
+
+        var ready = savedSuggestion();
+        assertThat(ready.measure(), is("item"));
+        assertThat(ready.amount(), is(1d));
+    }
+
+    @Test
+    @DisplayName("an unrecognised unit is stored as nothing read")
     void unknownUnitDropped() {
         stubExisting(PendingSuggestion.pending("p1", Set.of(Field.MEASURE)));
         service.completeMeasure("p1", "bushel", 2d);

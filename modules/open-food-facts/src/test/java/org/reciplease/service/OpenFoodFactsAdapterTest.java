@@ -72,7 +72,7 @@ class OpenFoodFactsAdapterTest {
         mockServer
                 .expect(
                         requestTo(
-                                "https://world.openfoodfacts.org/api/v2/product/012345?fields=code,product_name,brands,nutriments"))
+                                "https://world.openfoodfacts.org/api/v2/product/012345?fields=code,product_name,brands,quantity,nutriments"))
                 .andRespond(withSuccess("""
                         {"status": 1, "product": {"code": "012345", "product_name": "Oat Milk", "brands": "Oatly",
                          "nutriments": {"energy-kcal_100g": 45.0, "proteins_100g": 1.0, "fat_100g": 1.5, "carbohydrates_100g": 6.0}}}""", MediaType.APPLICATION_JSON));
@@ -91,7 +91,7 @@ class OpenFoodFactsAdapterTest {
         mockServer
                 .expect(
                         requestTo(
-                                "https://world.openfoodfacts.org/api/v2/product/000000?fields=code,product_name,brands,nutriments"))
+                                "https://world.openfoodfacts.org/api/v2/product/000000?fields=code,product_name,brands,quantity,nutriments"))
                 .andRespond(withSuccess("""
                         {"status": 0}""", MediaType.APPLICATION_JSON));
 
@@ -101,7 +101,7 @@ class OpenFoodFactsAdapterTest {
         mockServer
                 .expect(
                         requestTo(
-                                "https://world.openfoodfacts.org/api/v2/product/000001?fields=code,product_name,brands,nutriments"))
+                                "https://world.openfoodfacts.org/api/v2/product/000001?fields=code,product_name,brands,quantity,nutriments"))
                 .andRespond(withServerError());
 
         assertThat(openFoodFactsAdapter.lookupByBarcode("000001"), is(java.util.Optional.empty()));

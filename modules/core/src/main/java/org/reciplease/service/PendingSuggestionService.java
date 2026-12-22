@@ -1,12 +1,14 @@
 package org.reciplease.service;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
+import org.reciplease.model.FoodCatalogEntry;
 import org.reciplease.model.Measure;
 import org.reciplease.model.PendingPantryItem;
 import org.reciplease.model.PendingSuggestion;
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Service;
 public class PendingSuggestionService {
     private final PendingSuggestionRepository suggestionRepository;
     private final Optional<SuggestionJobPort> jobPort;
+    private final FoodCatalogPort foodCatalog;
 
     public boolean request(final PendingPantryItem item) {
         final var fields = photographedFields(item);
@@ -82,10 +85,38 @@ public class PendingSuggestionService {
 
     private boolean submit(final PendingPantryItem item) {
         try {
-            return jobPort.orElseThrow().submit(item.id(), item.expirationImage(), item.measureImage());
+            return jobPort.orElseThrow()
+                    .submit(item.id(), item.expirationImage(), item.measureImage(), productHint(item));
         } catch (final RuntimeException e) {
             return false;
         }
+    }
+
+    private String productHint(final PendingPantryItem item) {
+        if (item.barcode() == null || item.barcode().isBlank()) {
+            return null;
+        }
+        try {
+            return foodCatalog
+                    .lookupByBarcode(item.barcode().trim())
+                    .map(PendingSuggestionService::describe)
+                    .orElse(null);
+        } catch (final RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static String describe(final FoodCatalogEntry entry) {
+        final var parts = new ArrayList<String>();
+        if (entry.displayName() != null && !entry.displayName().isBlank()) {
+            parts.add(entry.brand() == null || entry.brand().isBlank()
+                    ? entry.displayName()
+                    : entry.displayName() + " (" + entry.brand() + ")");
+        }
+        if (entry.quantity() != null && !entry.quantity().isBlank()) {
+            parts.add("pack size " + entry.quantity());
+        }
+        return parts.isEmpty() ? null : String.join(", ", parts);
     }
 
     private static EnumSet<Field> photographedFields(final PendingPantryItem item) {

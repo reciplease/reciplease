@@ -29,9 +29,9 @@ public class OpenFoodFactsAdapter implements FoodCatalogPort {
 
     private static final String SEARCH_URL = "https://world.openfoodfacts.org/cgi/search.pl"
             + "?search_terms={query}&search_simple=1&action=process&json=1&page_size=20"
-            + "&fields=code,product_name,brands,nutriments";
-    private static final String BARCODE_URL =
-            "https://world.openfoodfacts.org/api/v2/product/{barcode}" + "?fields=code,product_name,brands,nutriments";
+            + "&fields=code,product_name,brands,quantity,nutriments";
+    private static final String BARCODE_URL = "https://world.openfoodfacts.org/api/v2/product/{barcode}"
+            + "?fields=code,product_name,brands,quantity,nutriments";
 
     private final RestClient restClient;
 
@@ -77,7 +77,11 @@ public class OpenFoodFactsAdapter implements FoodCatalogPort {
 
     private static FoodCatalogEntry toCatalogEntry(final Product product) {
         return new FoodCatalogEntry(
-                product.code(), product.productName(), firstBrand(product.brands()), toNutrients(product.nutriments()));
+                product.code(),
+                product.productName(),
+                firstBrand(product.brands()),
+                toNutrients(product.nutriments()),
+                product.quantity());
     }
 
     private static String firstBrand(final String brands) {
@@ -108,6 +112,7 @@ public class OpenFoodFactsAdapter implements FoodCatalogPort {
             @JsonProperty("code") String code,
             @JsonProperty("product_name") String productName,
             @JsonProperty("brands") String brands,
+            @JsonProperty("quantity") String quantity,
             @JsonProperty("nutriments") Nutriments nutriments) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)

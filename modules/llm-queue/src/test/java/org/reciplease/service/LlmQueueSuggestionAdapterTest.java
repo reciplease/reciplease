@@ -70,7 +70,7 @@ class LlmQueueSuggestionAdapterTest {
                 .andExpect(content().string(containsString("226g (2x113g)")))
                 .andRespond(withSuccess("{\"id\":\"j2\"}", MediaType.APPLICATION_JSON));
 
-        assertThat(adapter.submit("p1", expiration, measure), is(true));
+        assertThat(adapter.submit("p1", expiration, measure, null), is(true));
         mockServer.verify();
     }
 
@@ -82,7 +82,19 @@ class LlmQueueSuggestionAdapterTest {
                 .andExpect(jsonPath("$.key").value(startsWith("p1:measure:")))
                 .andRespond(withSuccess("{\"id\":\"j\"}", MediaType.APPLICATION_JSON));
 
-        assertThat(adapter.submit("p1", null, new byte[] {3}), is(true));
+        assertThat(adapter.submit("p1", null, new byte[] {3}, null), is(true));
+        mockServer.verify();
+    }
+
+    @Test
+    @DisplayName("includes what the barcode says about the product in the prompt")
+    void includesProductHint() {
+        mockServer
+                .expect(requestTo(JOBS))
+                .andExpect(content().string(containsString("Heinz Mayo Ketchup, pack size 425 g")))
+                .andRespond(withSuccess("{\"id\":\"j\"}", MediaType.APPLICATION_JSON));
+
+        assertThat(adapter.submit("p1", new byte[] {1}, null, "Heinz Mayo Ketchup, pack size 425 g"), is(true));
         mockServer.verify();
     }
 
@@ -104,6 +116,6 @@ class LlmQueueSuggestionAdapterTest {
     void reportsFailure() {
         mockServer.expect(requestTo(JOBS)).andRespond(withServerError());
 
-        assertThat(adapter.submit("p1", new byte[] {1}, null), is(false));
+        assertThat(adapter.submit("p1", new byte[] {1}, null, null), is(false));
     }
 }

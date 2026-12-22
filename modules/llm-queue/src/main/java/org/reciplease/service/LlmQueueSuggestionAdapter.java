@@ -25,7 +25,7 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
             + "that day and month on or after today. Use null if no date is legible.";
     private static final String MEASURE_PROMPT = "What net weight, volume or item count is printed on this pack? "
             + "Give the quantity as printed, for example '400g', '1.5 litres', '8 crumpets' or '226g (2x113g)'. "
-            + "If none is printed, use an empty string.";
+            + "If no weight, volume or count is printed, the product is a single item: answer '1 item'.";
 
     private final RestClient restClient;
     private final String token;
@@ -56,17 +56,34 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
     }
 
     @Override
-    public boolean submit(final String pendingId, final byte[] expirationImage, final byte[] measureImage) {
+    public boolean submit(
+            final String pendingId,
+            final byte[] expirationImage,
+            final byte[] measureImage,
+            final String productHint) {
         final var today = LocalDate.now(clock);
         return (!present(expirationImage)
                         || post(
                                 pendingId,
                                 "expiration",
-                                EXPIRATION_PROMPT.formatted(today),
+                                withHint(EXPIRATION_PROMPT.formatted(today), productHint),
                                 expirationImage,
                                 expirationSchema()))
                 && (!present(measureImage)
-                        || post(pendingId, "measure", MEASURE_PROMPT, measureImage, quantitySchema()));
+                        || post(
+                                pendingId,
+                                "measure",
+                                withHint(MEASURE_PROMPT, productHint),
+                                measureImage,
+                                quantitySchema()));
+    }
+
+    private static String withHint(final String prompt, final String productHint) {
+        if (productHint == null || productHint.isBlank()) {
+            return prompt;
+        }
+        return prompt + "\nThe barcode identifies this product as: " + productHint
+                + ". Use that only to help interpret the photo; the photo wins if they disagree.";
     }
 
     private boolean post(
