@@ -11,6 +11,7 @@ public record PendingSuggestion(
         LocalDate expiration,
         String measure,
         Double amount,
+        Integer count,
         Set<Field> awaiting,
         Instant updatedAt) {
 
@@ -30,31 +31,36 @@ public record PendingSuggestion(
     }
 
     public static PendingSuggestion pending(final String pendingId, final Set<Field> awaiting) {
-        return new PendingSuggestion(pendingId, Status.PENDING, null, null, null, awaiting, null);
+        return new PendingSuggestion(pendingId, Status.PENDING, null, null, null, null, awaiting, null);
     }
 
     public PendingSuggestion failed() {
-        return new PendingSuggestion(pendingId, Status.FAILED, expiration, measure, amount, Set.of(), updatedAt);
+        return new PendingSuggestion(pendingId, Status.FAILED, expiration, measure, amount, count, Set.of(), updatedAt);
     }
 
     public PendingSuggestion withExpiration(final LocalDate read) {
-        return settle(Field.EXPIRATION, read, measure, amount);
+        return settle(Field.EXPIRATION, read, measure, amount, count);
     }
 
-    public PendingSuggestion withMeasure(final String readMeasure, final Double readAmount) {
-        return settle(Field.MEASURE, expiration, readMeasure, readAmount);
+    public PendingSuggestion withMeasure(final String readMeasure, final Double readAmount, final Integer readCount) {
+        return settle(Field.MEASURE, expiration, readMeasure, readAmount, readCount);
     }
 
     public PendingSuggestion withoutField(final Field field) {
-        return settle(field, expiration, measure, amount);
+        return settle(field, expiration, measure, amount, count);
     }
 
     private PendingSuggestion settle(
-            final Field field, final LocalDate newExpiration, final String newMeasure, final Double newAmount) {
+            final Field field,
+            final LocalDate newExpiration,
+            final String newMeasure,
+            final Double newAmount,
+            final Integer newCount) {
         final var remaining = EnumSet.noneOf(Field.class);
         remaining.addAll(awaiting);
         remaining.remove(field);
         final var status = remaining.isEmpty() ? Status.READY : Status.PENDING;
-        return new PendingSuggestion(pendingId, status, newExpiration, newMeasure, newAmount, remaining, updatedAt);
+        return new PendingSuggestion(
+                pendingId, status, newExpiration, newMeasure, newAmount, newCount, remaining, updatedAt);
     }
 }

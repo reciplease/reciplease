@@ -25,6 +25,7 @@ public class PendingSuggestionDocument {
     private LocalDate expiration;
     private String measure;
     private Double amount;
+    private Integer count;
     private Set<PendingSuggestion.Field> awaiting;
 
     @LastModifiedDate
@@ -37,12 +38,13 @@ public class PendingSuggestionDocument {
                 .expiration(suggestion.expiration())
                 .measure(suggestion.measure())
                 .amount(suggestion.amount())
+                .count(suggestion.count())
                 .awaiting(suggestion.awaiting())
                 .updatedAt(suggestion.updatedAt())
                 .build();
     }
 
     public PendingSuggestion toModel() {
-        return new PendingSuggestion(pendingId, status, expiration, measure, amount, awaiting, updatedAt);
+        return new PendingSuggestion(pendingId, status, expiration, measure, amount, count, awaiting, updatedAt);
     }
 }

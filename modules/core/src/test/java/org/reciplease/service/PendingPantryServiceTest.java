@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -17,6 +18,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -129,6 +131,28 @@ class PendingPantryServiceTest {
         final InOrder inOrder = Mockito.inOrder(pantryRepository, pendingPantryRepository);
         inOrder.verify(pantryRepository).save(item.withId(pendingId));
         inOrder.verify(pendingPantryRepository).deleteById(pendingId);
+    }
+
+    @Test
+    @DisplayName("complete with a count saves that many identical items under deterministic ids")
+    void completeSavesEachItemOfAMultipack() {
+        var pendingId = UUID.randomUUID().toString();
+        var pending = new PendingPantryItem(pendingId, null, HOUSE_ID, null, null, null);
+        var item = new PantryItem(null, null, HOUSE_ID, "burger patty", null, "g", 113d, LocalDate.now(), null);
+
+        when(pendingPantryRepository.findById(pendingId)).thenReturn(Optional.of(pending));
+        when(pantryRepository.save(any(PantryItem.class))).thenAnswer(call -> call.getArgument(0));
+
+        var actual = pendingPantryService.complete(pendingId, item, 3);
+
+        assertThat(actual.id(), is(pendingId));
+        var saved = ArgumentCaptor.forClass(PantryItem.class);
+        verify(pantryRepository, times(3)).save(saved.capture());
+        assertThat(
+                saved.getAllValues().stream().map(PantryItem::id).toList(),
+                contains(pendingId, pendingId + "-2", pendingId + "-3"));
+        assertThat(saved.getAllValues().stream().map(PantryItem::amount).distinct().toList(), contains(113d));
+        verify(pendingPantryRepository).deleteById(pendingId);
     }
 
     @Test

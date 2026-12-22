@@ -114,24 +114,35 @@ class PendingSuggestionServiceTest {
     @DisplayName("the last answer makes it ready; an unknown unit or non-positive amount is dropped")
     void lastAnswerCompletes() {
         stubExisting(PendingSuggestion.pending("p1", Set.of(Field.MEASURE)).withExpiration(null));
-        service.completeMeasure("p1", "kg", 1.5);
+        service.completeMeasure("p1", "g", 113d, 2);
 
         var ready = savedSuggestion();
         assertThat(ready.status(), is(Status.READY));
-        assertThat(ready.measure(), is("kg"));
-        assertThat(ready.amount(), is(1.5));
+        assertThat(ready.measure(), is("g"));
+        assertThat(ready.amount(), is(113d));
+        assertThat(ready.count(), is(2));
     }
 
     @Test
     @DisplayName("an unreadable measure is stored as nothing read")
     void unknownUnitDropped() {
         stubExisting(PendingSuggestion.pending("p1", Set.of(Field.MEASURE)));
-        service.completeMeasure("p1", "bushel", 2d);
+        service.completeMeasure("p1", "bushel", 2d, 3);
 
         var ready = savedSuggestion();
         assertThat(ready.status(), is(Status.READY));
         assertThat(ready.measure(), is((String) null));
         assertThat(ready.amount(), is((Double) null));
+        assertThat(ready.count(), is((Integer) null));
+    }
+
+    @Test
+    @DisplayName("a missing or out-of-range count defaults to one item")
+    void countDefaultsToOne() {
+        stubExisting(PendingSuggestion.pending("p1", Set.of(Field.MEASURE)));
+        service.completeMeasure("p1", "g", 400d, null);
+
+        assertThat(savedSuggestion().count(), is(1));
     }
 
     @Test
@@ -149,7 +160,7 @@ class PendingSuggestionServiceTest {
         when(repository.findByPendingId("gone")).thenReturn(Optional.empty());
 
         service.completeExpiration("gone", null);
-        service.completeMeasure("gone", "g", 1d);
+        service.completeMeasure("gone", "g", 1d, 1);
         service.fail("gone", Field.MEASURE);
 
         verify(repository, never()).save(any());

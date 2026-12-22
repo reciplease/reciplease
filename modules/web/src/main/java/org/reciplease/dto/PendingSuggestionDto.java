@@ -24,12 +24,15 @@ public class PendingSuggestionDto {
 
     Double amount;
 
+    Integer count;
+
     public static PendingSuggestionDto from(final PendingSuggestion suggestion) {
         return PendingSuggestionDto.builder()
                 .status(suggestion.status())
                 .expiration(suggestion.expiration())
                 .measure(suggestion.measure())
                 .amount(suggestion.amount())
+                .count(suggestion.count())
                 .build();
     }
 }

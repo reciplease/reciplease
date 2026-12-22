@@ -71,7 +71,8 @@ public class LlmCallbackController {
             suggestionService.completeMeasure(
                     pendingId,
                     measure.path("unit").asString(null),
-                    measure.path("amount").isNumber() ? measure.path("amount").asDouble() : null);
+                    measure.path("amount").isNumber() ? measure.path("amount").asDouble() : null,
+                    measure.path("count").isNumber() ? measure.path("count").asInt() : null);
         }
         return ResponseEntity.noContent().build();
     }
