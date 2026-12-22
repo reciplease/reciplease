@@ -37,6 +37,14 @@ public class PendingSuggestionService {
         update(pendingId, suggestion -> suggestion.withExpiration(expiration));
     }
 
+    public void completeQuantity(final String pendingId, final String printedQuantity) {
+        final var quantity = QuantityParser.parse(printedQuantity);
+        completeMeasure(
+                pendingId,
+                quantity.map(q -> q.measure().getMeasureId()).orElse(null),
+                quantity.map(QuantityParser.Quantity::amount).orElse(null));
+    }
+
     public void completeMeasure(final String pendingId, final String unit, final Double amount) {
         final var measure = Measure.fromId(unit).filter(m -> amount != null && amount > 0);
         update(pendingId, suggestion -> suggestion.withMeasure(

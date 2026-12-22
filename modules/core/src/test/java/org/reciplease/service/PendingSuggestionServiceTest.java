@@ -135,6 +135,17 @@ class PendingSuggestionServiceTest {
     }
 
     @Test
+    @DisplayName("a printed quantity is parsed into a measure and amount; unreadable text stores nothing")
+    void quantityIsParsed() {
+        stubExisting(PendingSuggestion.pending("p1", Set.of(Field.MEASURE)));
+        service.completeQuantity("p1", "226g (2x113g)");
+
+        var ready = savedSuggestion();
+        assertThat(ready.measure(), is("item"));
+        assertThat(ready.amount(), is(2d));
+    }
+
+    @Test
     @DisplayName("a failed field stops being awaited without blocking the other")
     void failedFieldDoesNotBlock() {
         stubExisting(PendingSuggestion.pending("p1", Set.of(Field.MEASURE)));

@@ -5,7 +5,6 @@ import java.time.LocalDate;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
-import org.reciplease.model.Measure;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -21,13 +20,12 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
     private static final int PRIORITY = 10;
     private static final int MAX_ATTEMPTS = 3;
     private static final String EXPIRATION_PROMPT = "Today is %s. This is a photo of the printed best before or use by "
-            + "date on a grocery product. Reply with that date as YYYY-MM-DD. If no year is printed, use the next "
-            + "occurrence of that day and month on or after today. Use null if no date is legible.";
-    private static final String MEASURE_PROMPT = "This is a photo of a grocery pack. What net weight, volume or count "
-            + "is printed on it? Examples: '400g' is amount 400, unit g; '1.5 litres' is amount 1.5, unit l; "
-            + "'8 pack' is amount 8, unit item; '226g (2x113g)' is amount 2, unit item, because the pack states "
-            + "separate items. Prefer a count of items whenever the pack states one. Use null if no quantity is "
-            + "visible.";
+            + "date on a grocery product. Reply with that date as YYYY-MM-DD. If only a month and year are printed "
+            + "(like 'JUN 2028'), use the last day of that month. If no year is printed, use the next occurrence of "
+            + "that day and month on or after today. Use null if no date is legible.";
+    private static final String MEASURE_PROMPT = "What net weight, volume or item count is printed on this pack? "
+            + "Give the quantity as printed, for example '400g', '1.5 litres', '8 crumpets' or '226g (2x113g)'. "
+            + "If none is printed, use an empty string.";
 
     private final RestClient restClient;
     private final String token;
@@ -66,9 +64,9 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
                                 "expiration",
                                 EXPIRATION_PROMPT.formatted(today),
                                 expirationImage,
-                                dateSchema()))
+                                expirationSchema()))
                 && (!present(measureImage)
-                        || post(pendingId, "measure", MEASURE_PROMPT, measureImage, measureSchema()));
+                        || post(pendingId, "measure", MEASURE_PROMPT, measureImage, quantitySchema()));
     }
 
     private boolean post(
@@ -76,7 +74,7 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
             final String field,
             final String prompt,
             final byte[] image,
-            final Map<String, Object> fieldSchema) {
+            final Map<String, Object> format) {
         final var job = Map.of(
                 "key", pendingId + ":" + field + ":" + clock.millis(),
                 "priority", PRIORITY,
@@ -88,7 +86,7 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
                         "model", model,
                         "prompt", prompt,
                         "images", List.of(Base64.getEncoder().encodeToString(image)),
-                        "format", schema(field, fieldSchema),
+                        "format", format,
                         "options", Map.of("num_ctx", 8192),
                         "think", false,
                         "keep_alive", "10m",
@@ -107,28 +105,21 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
         }
     }
 
-    static Map<String, Object> schema(final String field, final Map<String, Object> fieldSchema) {
-        return Map.of(
-                "type", "object",
-                "required", List.of(field),
-                "additionalProperties", false,
-                "properties", Map.of(field, Map.of("anyOf", List.of(fieldSchema, Map.of("type", "null")))));
+    static Map<String, Object> expirationSchema() {
+        final var date = Map.of("type", "string", "pattern", "^\\d{4}-\\d{2}-\\d{2}$");
+        return objectWith("expiration", Map.of("anyOf", List.of(date, Map.of("type", "null"))));
     }
 
-    static Map<String, Object> dateSchema() {
-        return Map.of("type", "string", "pattern", "^\\d{4}-\\d{2}-\\d{2}$");
+    static Map<String, Object> quantitySchema() {
+        return objectWith("quantity", Map.of("type", "string"));
     }
 
-    static Map<String, Object> measureSchema() {
-        final List<String> units = Measure.all().stream().map(Measure::getMeasureId).toList();
+    private static Map<String, Object> objectWith(final String property, final Map<String, Object> propertySchema) {
         return Map.of(
                 "type", "object",
-                "required", List.of("amount", "unit"),
+                "required", List.of(property),
                 "additionalProperties", false,
-                "properties",
-                        Map.of(
-                                "amount", Map.of("type", "number"),
-                                "unit", Map.of("enum", units)));
+                "properties", Map.of(property, propertySchema));
     }
 
     private static boolean present(final byte[] image) {

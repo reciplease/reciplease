@@ -67,11 +67,7 @@ public class LlmCallbackController {
         if (field == Field.EXPIRATION) {
             suggestionService.completeExpiration(pendingId, parseDate(extracted.path("expiration")));
         } else {
-            final var measure = extracted.path("measure");
-            suggestionService.completeMeasure(
-                    pendingId,
-                    measure.path("unit").asString(null),
-                    measure.path("amount").isNumber() ? measure.path("amount").asDouble() : null);
+            suggestionService.completeQuantity(pendingId, extracted.path("quantity").asString(""));
         }
         return ResponseEntity.noContent().build();
     }
