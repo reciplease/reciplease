@@ -78,7 +78,7 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
             final byte[] image,
             final Map<String, Object> fieldSchema) {
         final var job = Map.of(
-                "key", pendingId + ":" + field,
+                "key", pendingId + ":" + field + ":" + clock.millis(),
                 "priority", PRIORITY,
                 "max_attempts", MAX_ATTEMPTS,
                 "callback_url", callbackUrl,

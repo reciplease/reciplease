@@ -3,6 +3,7 @@ package org.reciplease.service;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
@@ -49,7 +50,7 @@ class LlmQueueSuggestionAdapterTest {
                 .expect(requestTo(JOBS))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("Authorization", "Bearer tok"))
-                .andExpect(jsonPath("$.key").value("p1:expiration"))
+                .andExpect(jsonPath("$.key").value(startsWith("p1:expiration:")))
                 .andExpect(jsonPath("$.priority").value(10))
                 .andExpect(jsonPath("$.callback_url").value("https://app.example/api/llm/callback"))
                 .andExpect(jsonPath("$.metadata.pendingId").value("p1"))
@@ -62,7 +63,7 @@ class LlmQueueSuggestionAdapterTest {
                 .andRespond(withSuccess("{\"id\":\"j1\"}", MediaType.APPLICATION_JSON));
         mockServer
                 .expect(requestTo(JOBS))
-                .andExpect(jsonPath("$.key").value("p1:measure"))
+                .andExpect(jsonPath("$.key").value(startsWith("p1:measure:")))
                 .andExpect(jsonPath("$.metadata.field").value("measure"))
                 .andExpect(jsonPath("$.request.images[0]").value(Base64.getEncoder().encodeToString(measure)))
                 .andExpect(jsonPath("$.request.format.required[0]").value("measure"))
@@ -77,7 +78,7 @@ class LlmQueueSuggestionAdapterTest {
     void sendsOnlyExistingPhotos() {
         mockServer
                 .expect(requestTo(JOBS))
-                .andExpect(jsonPath("$.key").value("p1:measure"))
+                .andExpect(jsonPath("$.key").value(startsWith("p1:measure:")))
                 .andRespond(withSuccess("{\"id\":\"j\"}", MediaType.APPLICATION_JSON));
 
         assertThat(adapter.submit("p1", null, new byte[] {3}), is(true));
