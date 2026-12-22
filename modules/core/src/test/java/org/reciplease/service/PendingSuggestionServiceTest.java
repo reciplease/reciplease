@@ -4,11 +4,13 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.reciplease.model.PendingPantryItem;
 import org.reciplease.model.PendingSuggestion;
+import org.reciplease.model.PendingSuggestion.Field;
+import org.reciplease.model.PendingSuggestion.Status;
 import org.reciplease.repository.PendingSuggestionRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,8 +46,19 @@ class PendingSuggestionServiceTest {
         return new PendingPantryItem("p1", null, "house-1", null, expiration, measure);
     }
 
+    private void stubExisting(final PendingSuggestion suggestion) {
+        when(repository.findByPendingId("p1")).thenReturn(Optional.of(suggestion));
+        when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
+    }
+
+    private PendingSuggestion savedSuggestion() {
+        var saved = ArgumentCaptor.forClass(PendingSuggestion.class);
+        verify(repository).save(saved.capture());
+        return saved.getValue();
+    }
+
     @Test
-    @DisplayName("request stores a pending suggestion and submits the photos")
+    @DisplayName("request records which photos it is waiting on and submits them")
     void requestSubmits() {
         when(repository.findByPendingId("p1")).thenReturn(Optional.empty());
         when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
@@ -51,7 +66,7 @@ class PendingSuggestionServiceTest {
 
         service.request(item(PHOTO, null));
 
-        verify(repository).save(PendingSuggestion.pending("p1"));
+        verify(repository).save(PendingSuggestion.pending("p1", Set.of(Field.EXPIRATION)));
         verify(jobPort).submit("p1", PHOTO, null);
     }
 
@@ -65,15 +80,15 @@ class PendingSuggestionServiceTest {
         service.request(item(PHOTO, PHOTO));
 
         var saved = ArgumentCaptor.forClass(PendingSuggestion.class);
-        verify(repository, org.mockito.Mockito.times(2)).save(saved.capture());
-        assertThat(saved.getAllValues().get(1).status(), is(PendingSuggestion.Status.FAILED));
+        verify(repository, times(2)).save(saved.capture());
+        assertThat(saved.getAllValues().get(1).status(), is(Status.FAILED));
     }
 
     @Test
-    @DisplayName("request does nothing without photos, when one already exists, or when no queue is configured")
+    @DisplayName("request retries a failed suggestion but skips photoless items, live suggestions and no queue")
     void requestSkips() {
         service.request(item(null, new byte[0]));
-        when(repository.findByPendingId("p1")).thenReturn(Optional.of(PendingSuggestion.pending("p1")));
+        when(repository.findByPendingId("p1")).thenReturn(Optional.of(PendingSuggestion.pending("p1", Set.of(Field.MEASURE))));
         service.request(item(PHOTO, null));
         new PendingSuggestionService(repository, Optional.empty()).request(item(PHOTO, null));
 
@@ -82,33 +97,60 @@ class PendingSuggestionServiceTest {
     }
 
     @Test
-    @DisplayName("complete stores what was read, dropping an unknown unit or a non-positive amount")
-    void completeStoresReading() {
-        when(repository.findByPendingId("p1")).thenReturn(Optional.of(PendingSuggestion.pending("p1")));
-        when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
+    @DisplayName("a suggestion is ready only once every photographed field has been answered")
+    void readyWhenAllFieldsAnswered() {
+        var both = PendingSuggestion.pending("p1", Set.of(Field.EXPIRATION, Field.MEASURE));
+        stubExisting(both);
 
-        service.complete("p1", LocalDate.of(2027, 3, 12), "kg", 1.5);
-        service.complete("p1", null, "bushel", 2d);
-        service.complete("p1", null, "g", 0d);
+        service.completeExpiration("p1", LocalDate.of(2027, 3, 12));
 
-        var saved = ArgumentCaptor.forClass(PendingSuggestion.class);
-        verify(repository, org.mockito.Mockito.times(3)).save(saved.capture());
-        var first = saved.getAllValues().get(0);
-        assertThat(first.status(), is(PendingSuggestion.Status.READY));
-        assertThat(first.expiration(), is(LocalDate.of(2027, 3, 12)));
-        assertThat(first.measure(), is("kg"));
-        assertThat(first.amount(), is(1.5));
-        assertThat(saved.getAllValues().get(1).measure(), is((String) null));
-        assertThat(saved.getAllValues().get(2).amount(), is((Double) null));
+        var afterFirst = savedSuggestion();
+        assertThat(afterFirst.status(), is(Status.PENDING));
+        assertThat(afterFirst.expiration(), is(LocalDate.of(2027, 3, 12)));
+        assertThat(afterFirst.awaiting(), is(Set.of(Field.MEASURE)));
     }
 
     @Test
-    @DisplayName("complete and fail ignore a pending item that no longer exists")
+    @DisplayName("the last answer makes it ready; an unknown unit or non-positive amount is dropped")
+    void lastAnswerCompletes() {
+        stubExisting(PendingSuggestion.pending("p1", Set.of(Field.MEASURE)).withExpiration(null));
+        service.completeMeasure("p1", "kg", 1.5);
+
+        var ready = savedSuggestion();
+        assertThat(ready.status(), is(Status.READY));
+        assertThat(ready.measure(), is("kg"));
+        assertThat(ready.amount(), is(1.5));
+    }
+
+    @Test
+    @DisplayName("an unreadable measure is stored as nothing read")
+    void unknownUnitDropped() {
+        stubExisting(PendingSuggestion.pending("p1", Set.of(Field.MEASURE)));
+        service.completeMeasure("p1", "bushel", 2d);
+
+        var ready = savedSuggestion();
+        assertThat(ready.status(), is(Status.READY));
+        assertThat(ready.measure(), is((String) null));
+        assertThat(ready.amount(), is((Double) null));
+    }
+
+    @Test
+    @DisplayName("a failed field stops being awaited without blocking the other")
+    void failedFieldDoesNotBlock() {
+        stubExisting(PendingSuggestion.pending("p1", Set.of(Field.MEASURE)));
+        service.fail("p1", Field.MEASURE);
+
+        assertThat(savedSuggestion().status(), is(Status.READY));
+    }
+
+    @Test
+    @DisplayName("answers for a pending item that no longer exists are ignored")
     void ignoresUnknownPending() {
         when(repository.findByPendingId("gone")).thenReturn(Optional.empty());
 
-        service.complete("gone", null, "g", 1d);
-        service.fail("gone");
+        service.completeExpiration("gone", null);
+        service.completeMeasure("gone", "g", 1d);
+        service.fail("gone", Field.MEASURE);
 
         verify(repository, never()).save(any());
     }

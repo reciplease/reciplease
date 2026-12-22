@@ -13,6 +13,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.reciplease.model.PendingSuggestion.Field;
 import org.reciplease.service.PendingSuggestionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -46,47 +47,72 @@ class LlmCallbackControllerTest {
     }
 
     @Test
-    @DisplayName("a signed done callback stores the date and measure that were read")
-    void storesReading() throws Exception {
+    @DisplayName("a signed expiration callback stores the date that was read")
+    void storesExpiration() throws Exception {
         var body = """
-                {"status":"done","metadata":{"pendingId":"p1"},
-                 "result":{"json":{"expiration":"2027-03-12","measure":{"amount":400,"unit":"g"}}}}""";
+                {"status":"done","metadata":{"pendingId":"p1","field":"expiration"},
+                 "result":{"json":{"expiration":"2027-03-12"}}}""";
 
         callback(body, sign(body), 204);
 
-        verify(suggestionService).complete("p1", LocalDate.of(2027, 3, 12), "g", 400d);
+        verify(suggestionService).completeExpiration("p1", LocalDate.of(2027, 3, 12));
+    }
+
+    @Test
+    @DisplayName("a signed measure callback stores the unit and amount")
+    void storesMeasure() throws Exception {
+        var body = """
+                {"status":"done","metadata":{"pendingId":"p1","field":"measure"},
+                 "result":{"json":{"measure":{"amount":400,"unit":"g"}}}}""";
+
+        callback(body, sign(body), 204);
+
+        verify(suggestionService).completeMeasure("p1", "g", 400d);
     }
 
     @Test
     @DisplayName("nulls and an unparseable date are stored as nothing read")
     void storesNothingRead() throws Exception {
-        var body = """
-                {"status":"done","metadata":{"pendingId":"p1"},
-                 "result":{"json":{"expiration":"soon","measure":null}}}""";
+        var date = """
+                {"status":"done","metadata":{"pendingId":"p1","field":"expiration"},
+                 "result":{"json":{"expiration":"soon"}}}""";
+        var measure = """
+                {"status":"done","metadata":{"pendingId":"p1","field":"measure"},
+                 "result":{"json":{"measure":null}}}""";
 
-        callback(body, sign(body), 204);
+        callback(date, sign(date), 204);
+        callback(measure, sign(measure), 204);
 
-        verify(suggestionService).complete("p1", null, null, null);
+        verify(suggestionService).completeExpiration("p1", null);
+        verify(suggestionService).completeMeasure("p1", null, null);
     }
 
     @Test
-    @DisplayName("a failed or cancelled job marks the suggestion failed")
+    @DisplayName("a failed or cancelled job stops that field being awaited")
     void failedJob() throws Exception {
-        var body = "{\"status\":\"failed\",\"metadata\":{\"pendingId\":\"p1\"},\"result\":null}";
+        var body = "{\"status\":\"failed\",\"metadata\":{\"pendingId\":\"p1\",\"field\":\"measure\"},\"result\":null}";
 
         callback(body, sign(body), 204);
 
-        verify(suggestionService).fail("p1");
+        verify(suggestionService).fail("p1", Field.MEASURE);
+    }
+
+    @Test
+    @DisplayName("a callback without a known field is a bad request")
+    void unknownField() throws Exception {
+        var body = "{\"status\":\"done\",\"metadata\":{\"pendingId\":\"p1\"}}";
+
+        callback(body, sign(body), 400);
     }
 
     @Test
     @DisplayName("a missing or wrong signature is rejected and nothing is stored")
     void rejectsBadSignature() throws Exception {
-        var body = "{\"status\":\"done\",\"metadata\":{\"pendingId\":\"p1\"}}";
+        var body = "{\"status\":\"done\",\"metadata\":{\"pendingId\":\"p1\",\"field\":\"measure\"}}";
 
         callback(body, "sha256=00", 401);
         callback(body, "", 401);
 
-        verify(suggestionService, never()).complete(any(), any(), any(), any());
+        verify(suggestionService, never()).completeMeasure(any(), any(), any());
     }
 }

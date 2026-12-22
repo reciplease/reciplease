@@ -121,7 +121,7 @@ class PendingPantryControllerTest {
                 null, null, HOUSE_ID, null, "5012345678900", expirationImageBytes, measureImageBytes, null, null, null);
         var savedItem = requestItem.withId(PENDING_ID);
         when(pendingPantryService.save(requestItem)).thenReturn(savedItem);
-        when(suggestionService.find(PENDING_ID)).thenReturn(Optional.of(PendingSuggestion.pending(PENDING_ID)));
+        when(suggestionService.find(PENDING_ID)).thenReturn(Optional.of(PendingSuggestion.pending(PENDING_ID, java.util.Set.of(PendingSuggestion.Field.EXPIRATION))));
 
         mockMvc.perform(post("/api/pantry/pending")
                         .with(csrf())
@@ -159,8 +159,10 @@ class PendingPantryControllerTest {
         var item = new PendingPantryItem(PENDING_ID, null, HOUSE_ID, null, expirationImageBytes, null);
         when(pendingPantryService.findAll(HOUSE_ID)).thenReturn(List.of(item));
         when(suggestionService.findAll(List.of(PENDING_ID)))
-                .thenReturn(List.of(PendingSuggestion.pending(PENDING_ID)
-                        .ready(LocalDate.of(2027, Month.MARCH, 12), "g", 400d)));
+                .thenReturn(List.of(PendingSuggestion.pending(
+                                PENDING_ID, java.util.Set.of(PendingSuggestion.Field.EXPIRATION, PendingSuggestion.Field.MEASURE))
+                        .withExpiration(LocalDate.of(2027, Month.MARCH, 12))
+                        .withMeasure("g", 400d)));
 
         mockMvc.perform(get("/api/pantry/pending"))
                 .andExpect(status().isOk())

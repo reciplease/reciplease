@@ -2,12 +2,15 @@ package org.reciplease.service;
 
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
 import org.reciplease.model.Measure;
 import org.reciplease.model.PendingPantryItem;
 import org.reciplease.model.PendingSuggestion;
+import org.reciplease.model.PendingSuggestion.Field;
 import org.reciplease.repository.PendingSuggestionRepository;
 import org.springframework.stereotype.Service;
 
@@ -18,10 +21,11 @@ public class PendingSuggestionService {
     private final Optional<SuggestionJobPort> jobPort;
 
     public boolean request(final PendingPantryItem item) {
-        if (jobPort.isEmpty() || !hasPhotos(item) || isAlreadyRequested(item)) {
+        final var fields = photographedFields(item);
+        if (jobPort.isEmpty() || fields.isEmpty() || isAlreadyRequested(item)) {
             return false;
         }
-        final var pending = suggestionRepository.save(PendingSuggestion.pending(item.id()));
+        final var pending = suggestionRepository.save(PendingSuggestion.pending(item.id(), fields));
         if (!submit(item)) {
             suggestionRepository.save(pending.failed());
             return false;
@@ -29,25 +33,18 @@ public class PendingSuggestionService {
         return true;
     }
 
-    private boolean isAlreadyRequested(final PendingPantryItem item) {
-        return suggestionRepository
-                .findByPendingId(item.id())
-                .filter(existing -> existing.status() != PendingSuggestion.Status.FAILED)
-                .isPresent();
+    public void completeExpiration(final String pendingId, final LocalDate expiration) {
+        update(pendingId, suggestion -> suggestion.withExpiration(expiration));
     }
 
-    public void complete(final String pendingId, final LocalDate expiration, final String unit, final Double amount) {
-        suggestionRepository.findByPendingId(pendingId).ifPresent(existing -> {
-            final var measure = Measure.fromId(unit)
-                    .filter(m -> amount != null && amount > 0)
-                    .map(Measure::getMeasureId);
-            suggestionRepository.save(existing.ready(
-                    expiration, measure.orElse(null), measure.isPresent() ? amount : null));
-        });
+    public void completeMeasure(final String pendingId, final String unit, final Double amount) {
+        final var measure = Measure.fromId(unit).filter(m -> amount != null && amount > 0);
+        update(pendingId, suggestion -> suggestion.withMeasure(
+                measure.map(Measure::getMeasureId).orElse(null), measure.isPresent() ? amount : null));
     }
 
-    public void fail(final String pendingId) {
-        suggestionRepository.findByPendingId(pendingId).ifPresent(existing -> suggestionRepository.save(existing.failed()));
+    public void fail(final String pendingId, final Field field) {
+        update(pendingId, suggestion -> suggestion.withoutField(field));
     }
 
     public List<PendingSuggestion> findAll(final Collection<String> pendingIds) {
@@ -62,6 +59,19 @@ public class PendingSuggestionService {
         suggestionRepository.deleteByPendingId(pendingId);
     }
 
+    private void update(final String pendingId, final UnaryOperator<PendingSuggestion> change) {
+        suggestionRepository
+                .findByPendingId(pendingId)
+                .ifPresent(existing -> suggestionRepository.save(change.apply(existing)));
+    }
+
+    private boolean isAlreadyRequested(final PendingPantryItem item) {
+        return suggestionRepository
+                .findByPendingId(item.id())
+                .filter(existing -> existing.status() != PendingSuggestion.Status.FAILED)
+                .isPresent();
+    }
+
     private boolean submit(final PendingPantryItem item) {
         try {
             return jobPort.orElseThrow().submit(item.id(), item.expirationImage(), item.measureImage());
@@ -70,8 +80,15 @@ public class PendingSuggestionService {
         }
     }
 
-    private static boolean hasPhotos(final PendingPantryItem item) {
-        return isPresent(item.expirationImage()) || isPresent(item.measureImage());
+    private static EnumSet<Field> photographedFields(final PendingPantryItem item) {
+        final var fields = EnumSet.noneOf(Field.class);
+        if (isPresent(item.expirationImage())) {
+            fields.add(Field.EXPIRATION);
+        }
+        if (isPresent(item.measureImage())) {
+            fields.add(Field.MEASURE);
+        }
+        return fields;
     }
 
     private static boolean isPresent(final byte[] image) {

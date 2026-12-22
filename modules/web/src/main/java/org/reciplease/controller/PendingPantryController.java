@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -81,8 +82,14 @@ public class PendingPantryController {
     @PostMapping("suggestions")
     @HouseOwner
     @Operation(operationId = "requestPendingPantrySuggestions")
-    public ResponseEntity<Map<String, Integer>> requestSuggestions(@CurrentHouse final String houseId) {
+    public ResponseEntity<Map<String, Integer>> requestSuggestions(
+            @CurrentHouse final String houseId, @RequestParam(defaultValue = "false") final boolean refresh) {
         final var requested = (int) pendingPantryService.findAll(houseId).stream()
+                .peek(item -> {
+                    if (refresh) {
+                        suggestionService.discard(item.id());
+                    }
+                })
                 .filter(suggestionService::request)
                 .count();
         return ResponseEntity.ok(Map.of("requested", requested));

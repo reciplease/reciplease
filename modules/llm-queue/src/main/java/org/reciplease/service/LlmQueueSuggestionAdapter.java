@@ -1,6 +1,7 @@
 package org.reciplease.service;
 
-import java.util.ArrayList;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -19,11 +20,18 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
 
     private static final int PRIORITY = 10;
     private static final int MAX_ATTEMPTS = 3;
+    private static final String EXPIRATION_PROMPT = "Today is %s. This is a photo of the printed best before or use by "
+            + "date on a grocery product. Reply with that date as YYYY-MM-DD. If no year is printed, use the next "
+            + "occurrence of that day and month on or after today. Use null if no date is legible.";
+    private static final String MEASURE_PROMPT = "This is a photo of a grocery pack. What net weight, volume or count "
+            + "is printed on it? Examples: '400g' is amount 400, unit g; '1.5 litres' is amount 1.5, unit l; "
+            + "'8 pack' is amount 8, unit item. Use null if no quantity is visible.";
 
     private final RestClient restClient;
     private final String token;
     private final String callbackUrl;
     private final String model;
+    private final Clock clock;
 
     @Autowired
     public LlmQueueSuggestionAdapter(
@@ -31,45 +39,54 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
             @Value("${reciplease.llm-queue.token}") final String token,
             @Value("${reciplease.llm-queue.callback-url}") final String callbackUrl,
             @Value("${reciplease.llm-queue.model:qwen4:35b-a3b-nvfp4}") final String model) {
-        this(RestClient.builder().baseUrl(url).build(), token, callbackUrl, model);
+        this(RestClient.builder().baseUrl(url).build(), token, callbackUrl, model, Clock.systemDefaultZone());
     }
 
     LlmQueueSuggestionAdapter(
-            final RestClient restClient, final String token, final String callbackUrl, final String model) {
+            final RestClient restClient,
+            final String token,
+            final String callbackUrl,
+            final String model,
+            final Clock clock) {
         this.restClient = restClient;
         this.token = token;
         this.callbackUrl = callbackUrl;
         this.model = model;
+        this.clock = clock;
     }
 
     @Override
     public boolean submit(final String pendingId, final byte[] expirationImage, final byte[] measureImage) {
-        final var images = new ArrayList<String>();
-        final var prompt = new StringBuilder(
-                "You are reading photos of a single grocery product. Reply with JSON only and never guess.\n");
-        if (present(expirationImage)) {
-            images.add(encode(expirationImage));
-            prompt.append("Image %d shows the printed best before or use by date.\n".formatted(images.size()));
-        }
-        if (present(measureImage)) {
-            images.add(encode(measureImage));
-            prompt.append("Image %d shows the pack size or weight.\n".formatted(images.size()));
-        }
-        prompt.append("expiration: the date as YYYY-MM-DD (the last day of the month when only a month and year "
-                + "are printed), or null if no date is legible.\n"
-                + "measure: the amount printed for the whole pack and its unit, or null if not legible.");
+        final var today = LocalDate.now(clock);
+        return (!present(expirationImage)
+                        || post(
+                                pendingId,
+                                "expiration",
+                                EXPIRATION_PROMPT.formatted(today),
+                                expirationImage,
+                                dateSchema()))
+                && (!present(measureImage)
+                        || post(pendingId, "measure", MEASURE_PROMPT, measureImage, measureSchema()));
+    }
+
+    private boolean post(
+            final String pendingId,
+            final String field,
+            final String prompt,
+            final byte[] image,
+            final Map<String, Object> fieldSchema) {
         final var job = Map.of(
-                "key", pendingId,
+                "key", pendingId + ":" + field,
                 "priority", PRIORITY,
                 "max_attempts", MAX_ATTEMPTS,
                 "callback_url", callbackUrl,
-                "metadata", Map.of("pendingId", pendingId),
+                "metadata", Map.of("pendingId", pendingId, "field", field),
                 "request",
                 Map.of(
                         "model", model,
-                        "prompt", prompt.toString(),
-                        "images", images,
-                        "format", schema(),
+                        "prompt", prompt,
+                        "images", List.of(Base64.getEncoder().encodeToString(image)),
+                        "format", schema(field, fieldSchema),
                         "options", Map.of("num_ctx", 8192),
                         "think", false,
                         "keep_alive", "10m",
@@ -88,9 +105,21 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
         }
     }
 
-    static Map<String, Object> schema() {
+    static Map<String, Object> schema(final String field, final Map<String, Object> fieldSchema) {
+        return Map.of(
+                "type", "object",
+                "required", List.of(field),
+                "additionalProperties", false,
+                "properties", Map.of(field, Map.of("anyOf", List.of(fieldSchema, Map.of("type", "null")))));
+    }
+
+    static Map<String, Object> dateSchema() {
+        return Map.of("type", "string", "pattern", "^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    static Map<String, Object> measureSchema() {
         final List<String> units = Measure.all().stream().map(Measure::getMeasureId).toList();
-        final var measure = Map.of(
+        return Map.of(
                 "type", "object",
                 "required", List.of("amount", "unit"),
                 "additionalProperties", false,
@@ -98,23 +127,9 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
                         Map.of(
                                 "amount", Map.of("type", "number"),
                                 "unit", Map.of("enum", units)));
-        final var date = Map.of("type", "string", "pattern", "^\\d{4}-\\d{2}-\\d{2}$");
-        final var nullType = Map.of("type", "null");
-        return Map.of(
-                "type", "object",
-                "required", List.of("expiration", "measure"),
-                "additionalProperties", false,
-                "properties",
-                        Map.of(
-                                "expiration", Map.of("anyOf", List.of(date, nullType)),
-                                "measure", Map.of("anyOf", List.of(measure, nullType))));
     }
 
     private static boolean present(final byte[] image) {
         return image != null && image.length > 0;
-    }
-
-    private static String encode(final byte[] image) {
-        return Base64.getEncoder().encodeToString(image);
     }
 }

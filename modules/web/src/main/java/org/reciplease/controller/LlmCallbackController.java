@@ -10,6 +10,7 @@ import java.time.format.DateTimeParseException;
 import java.util.HexFormat;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.reciplease.model.PendingSuggestion.Field;
 import org.reciplease.service.PendingSuggestionService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -54,20 +55,24 @@ public class LlmCallbackController {
         }
         final var job = objectMapper.readTree(body);
         final var pendingId = job.path("metadata").path("pendingId").asString(null);
-        if (pendingId == null) {
+        final var field = parseField(job.path("metadata").path("field").asString(""));
+        if (pendingId == null || field == null) {
             return ResponseEntity.badRequest().build();
         }
         final var extracted = job.path("result").path("json");
         if (!"done".equals(job.path("status").asString("")) || !extracted.isObject()) {
-            suggestionService.fail(pendingId);
+            suggestionService.fail(pendingId, field);
             return ResponseEntity.noContent().build();
         }
-        final var measure = extracted.path("measure");
-        suggestionService.complete(
-                pendingId,
-                parseDate(extracted.path("expiration")),
-                measure.path("unit").asString(null),
-                measure.path("amount").isNumber() ? measure.path("amount").asDouble() : null);
+        if (field == Field.EXPIRATION) {
+            suggestionService.completeExpiration(pendingId, parseDate(extracted.path("expiration")));
+        } else {
+            final var measure = extracted.path("measure");
+            suggestionService.completeMeasure(
+                    pendingId,
+                    measure.path("unit").asString(null),
+                    measure.path("amount").isNumber() ? measure.path("amount").asDouble() : null);
+        }
         return ResponseEntity.noContent().build();
     }
 
@@ -89,6 +94,15 @@ public class LlmCallbackController {
         } catch (final NoSuchAlgorithmException | InvalidKeyException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static Field parseField(final String name) {
+        for (final var field : Field.values()) {
+            if (field.name().equalsIgnoreCase(name)) {
+                return field;
+            }
+        }
+        return null;
     }
 
     private static LocalDate parseDate(final JsonNode node) {

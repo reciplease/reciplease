@@ -2,6 +2,8 @@ package org.reciplease.model;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.EnumSet;
+import java.util.Set;
 
 public record PendingSuggestion(
         String pendingId,
@@ -9,6 +11,7 @@ public record PendingSuggestion(
         LocalDate expiration,
         String measure,
         Double amount,
+        Set<Field> awaiting,
         Instant updatedAt) {
 
     public enum Status {
@@ -17,15 +20,41 @@ public record PendingSuggestion(
         FAILED
     }
 
-    public static PendingSuggestion pending(final String pendingId) {
-        return new PendingSuggestion(pendingId, Status.PENDING, null, null, null, null);
+    public enum Field {
+        EXPIRATION,
+        MEASURE
+    }
+
+    public PendingSuggestion {
+        awaiting = awaiting == null ? Set.of() : Set.copyOf(awaiting);
+    }
+
+    public static PendingSuggestion pending(final String pendingId, final Set<Field> awaiting) {
+        return new PendingSuggestion(pendingId, Status.PENDING, null, null, null, awaiting, null);
     }
 
     public PendingSuggestion failed() {
-        return new PendingSuggestion(pendingId, Status.FAILED, null, null, null, updatedAt);
+        return new PendingSuggestion(pendingId, Status.FAILED, expiration, measure, amount, Set.of(), updatedAt);
     }
 
-    public PendingSuggestion ready(final LocalDate expiration, final String measure, final Double amount) {
-        return new PendingSuggestion(pendingId, Status.READY, expiration, measure, amount, updatedAt);
+    public PendingSuggestion withExpiration(final LocalDate read) {
+        return settle(Field.EXPIRATION, read, measure, amount);
+    }
+
+    public PendingSuggestion withMeasure(final String readMeasure, final Double readAmount) {
+        return settle(Field.MEASURE, expiration, readMeasure, readAmount);
+    }
+
+    public PendingSuggestion withoutField(final Field field) {
+        return settle(field, expiration, measure, amount);
+    }
+
+    private PendingSuggestion settle(
+            final Field field, final LocalDate newExpiration, final String newMeasure, final Double newAmount) {
+        final var remaining = EnumSet.noneOf(Field.class);
+        remaining.addAll(awaiting);
+        remaining.remove(field);
+        final var status = remaining.isEmpty() ? Status.READY : Status.PENDING;
+        return new PendingSuggestion(pendingId, status, newExpiration, newMeasure, newAmount, remaining, updatedAt);
     }
 }

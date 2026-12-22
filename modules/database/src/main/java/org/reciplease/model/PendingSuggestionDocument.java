@@ -2,6 +2,7 @@ package org.reciplease.model;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -24,6 +25,7 @@ public class PendingSuggestionDocument {
     private LocalDate expiration;
     private String measure;
     private Double amount;
+    private Set<PendingSuggestion.Field> awaiting;
 
     @LastModifiedDate
     private Instant updatedAt;
@@ -35,11 +37,12 @@ public class PendingSuggestionDocument {
                 .expiration(suggestion.expiration())
                 .measure(suggestion.measure())
                 .amount(suggestion.amount())
+                .awaiting(suggestion.awaiting())
                 .updatedAt(suggestion.updatedAt())
                 .build();
     }
 
     public PendingSuggestion toModel() {
-        return new PendingSuggestion(pendingId, status, expiration, measure, amount, updatedAt);
+        return new PendingSuggestion(pendingId, status, expiration, measure, amount, awaiting, updatedAt);
     }
 }
