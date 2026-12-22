@@ -78,6 +78,16 @@ public class PendingPantryController {
         return ResponseEntity.ok(receipts);
     }
 
+    @PostMapping("suggestions")
+    @HouseOwner
+    @Operation(operationId = "requestPendingPantrySuggestions")
+    public ResponseEntity<Map<String, Integer>> requestSuggestions(@CurrentHouse final String houseId) {
+        final var requested = (int) pendingPantryService.findAll(houseId).stream()
+                .filter(suggestionService::request)
+                .count();
+        return ResponseEntity.ok(Map.of("requested", requested));
+    }
+
     @GetMapping
     @HouseMember
     @Operation(operationId = "findAllPendingPantryItems")

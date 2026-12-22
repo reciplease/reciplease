@@ -141,6 +141,19 @@ class PendingPantryControllerTest {
     }
 
     @Test
+    @DisplayName("requesting suggestions queues every pending item that needs one and counts them")
+    void requestsSuggestionsForPendingItems() throws Exception {
+        var first = new PendingPantryItem(PENDING_ID, null, HOUSE_ID, null, expirationImageBytes, null);
+        var second = new PendingPantryItem("other", null, HOUSE_ID, null, null, measureImageBytes);
+        when(pendingPantryService.findAll(HOUSE_ID)).thenReturn(List.of(first, second));
+        when(suggestionService.request(first)).thenReturn(true);
+
+        mockMvc.perform(post("/api/pantry/pending/suggestions").with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"requested\": 1}"));
+    }
+
+    @Test
     @DisplayName("listing includes each item's suggestion")
     void listIncludesSuggestions() throws Exception {
         var item = new PendingPantryItem(PENDING_ID, null, HOUSE_ID, null, expirationImageBytes, null);
