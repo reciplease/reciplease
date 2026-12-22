@@ -23,11 +23,9 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
     private static final String EXPIRATION_PROMPT = "Today is %s. This is a photo of the printed best before or use by "
             + "date on a grocery product. Reply with that date as YYYY-MM-DD. If no year is printed, use the next "
             + "occurrence of that day and month on or after today. Use null if no date is legible.";
-    private static final String MEASURE_PROMPT = "This is a photo of a grocery pack. Read the size of ONE item and how "
-            + "many items the pack holds. Examples: '400g' is amount 400, unit g, count 1; '226g (2x113g)' is "
-            + "amount 113, unit g, count 2; '1.5 litres' is amount 1.5, unit l, count 1; '8 crumpets' is amount 8, "
-            + "unit item, count 1. count is 1 unless the pack states several separate items. Use null if no quantity "
-            + "is visible.";
+    private static final String MEASURE_PROMPT = "This is a photo of a grocery pack. What net weight, volume or count "
+            + "is printed on it? Examples: '400g' is amount 400, unit g; '1.5 litres' is amount 1.5, unit l; "
+            + "'8 pack' is amount 8, unit item. Use null if no quantity is visible.";
 
     private final RestClient restClient;
     private final String token;
@@ -123,13 +121,12 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
         final List<String> units = Measure.all().stream().map(Measure::getMeasureId).toList();
         return Map.of(
                 "type", "object",
-                "required", List.of("amount", "unit", "count"),
+                "required", List.of("amount", "unit"),
                 "additionalProperties", false,
                 "properties",
                         Map.of(
                                 "amount", Map.of("type", "number"),
-                                "unit", Map.of("enum", units),
-                                "count", Map.of("type", "integer", "minimum", 1)));
+                                "unit", Map.of("enum", units)));
     }
 
     private static boolean present(final byte[] image) {

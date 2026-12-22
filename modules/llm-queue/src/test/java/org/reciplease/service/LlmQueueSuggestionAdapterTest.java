@@ -66,7 +66,6 @@ class LlmQueueSuggestionAdapterTest {
                 .andExpect(jsonPath("$.metadata.field").value("measure"))
                 .andExpect(jsonPath("$.request.images[0]").value(Base64.getEncoder().encodeToString(measure)))
                 .andExpect(jsonPath("$.request.format.required[0]").value("measure"))
-                .andExpect(content().string(containsString("226g (2x113g)")))
                 .andRespond(withSuccess("{\"id\":\"j2\"}", MediaType.APPLICATION_JSON));
 
         assertThat(adapter.submit("p1", expiration, measure), is(true));

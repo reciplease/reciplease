@@ -1,7 +1,6 @@
 package org.reciplease.controller;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -163,13 +162,13 @@ class PendingPantryControllerTest {
                 .thenReturn(List.of(PendingSuggestion.pending(
                                 PENDING_ID, java.util.Set.of(PendingSuggestion.Field.EXPIRATION, PendingSuggestion.Field.MEASURE))
                         .withExpiration(LocalDate.of(2027, Month.MARCH, 12))
-                        .withMeasure("g", 113d, 2)));
+                        .withMeasure("g", 400d)));
 
         mockMvc.perform(get("/api/pantry/pending"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
                         [{"uuid": "%s", "suggestion":
-                          {"status": "READY", "expiration": "2027-03-12", "measure": "g", "amount": 113.0, "count": 2}}]"""
+                          {"status": "READY", "expiration": "2027-03-12", "measure": "g", "amount": 400.0}}]"""
                         .formatted(PENDING_ID)));
     }
 
@@ -407,7 +406,7 @@ class PendingPantryControllerTest {
         var savedItem = item.withId(PENDING_ID);
 
         when(pendingPantryService.findById(PENDING_ID)).thenReturn(Optional.of(pending));
-        when(pendingPantryService.complete(eq(PENDING_ID), any(PantryItem.class), eq(1)))
+        when(pendingPantryService.complete(eq(PENDING_ID), any(PantryItem.class)))
                 .thenReturn(savedItem);
 
         mockMvc.perform(post("/api/pantry/pending/{uuid}/complete", PENDING_ID)
@@ -434,38 +433,7 @@ class PendingPantryControllerTest {
                           "barcode": "0123456789012"
                         }""".formatted(PENDING_ID, HOUSE_ID), true));
 
-        verify(pendingPantryService).complete(eq(PENDING_ID), any(PantryItem.class), eq(1));
-    }
-
-    @Test
-    @DisplayName("complete passes the number of items in the pack and rejects a count outside 1..50")
-    void completePassesCount() throws Exception {
-        var pending = new PendingPantryItem(PENDING_ID, null, HOUSE_ID, null, null, null);
-        var saved = new PantryItem(
-                PENDING_ID, null, HOUSE_ID, "burger patty", null, "g", 113d, null,
-                LocalDate.of(2026, Month.DECEMBER, 23), null, null, null, null);
-        when(pendingPantryService.findById(PENDING_ID)).thenReturn(Optional.of(pending));
-        when(pendingPantryService.complete(eq(PENDING_ID), any(PantryItem.class), eq(2))).thenReturn(saved);
-        var body = """
-                {"name": "burger patty", "measure": "g", "amount": 113.0, "expiration": "2026-12-23"}""";
-
-        mockMvc.perform(post("/api/pantry/pending/{uuid}/complete?count=2", PENDING_ID)
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isCreated());
-        mockMvc.perform(post("/api/pantry/pending/{uuid}/complete?count=0", PENDING_ID)
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().is4xxClientError());
-        mockMvc.perform(post("/api/pantry/pending/{uuid}/complete?count=51", PENDING_ID)
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().is4xxClientError());
-
-        verify(pendingPantryService).complete(eq(PENDING_ID), any(PantryItem.class), eq(2));
+        verify(pendingPantryService).complete(eq(PENDING_ID), any(PantryItem.class));
     }
 
     @Test
@@ -485,7 +453,7 @@ class PendingPantryControllerTest {
                                 }"""))
                 .andExpect(status().isNotFound());
 
-        verify(pendingPantryService, never()).complete(any(), any(), anyInt());
+        verify(pendingPantryService, never()).complete(any(), any());
     }
 
     @Test
@@ -507,7 +475,7 @@ class PendingPantryControllerTest {
                                 }"""))
                 .andExpect(status().isNotFound());
 
-        verify(pendingPantryService, never()).complete(any(), any(), anyInt());
+        verify(pendingPantryService, never()).complete(any(), any());
     }
 
     @Test

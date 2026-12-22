@@ -6,8 +6,6 @@ import static java.util.stream.Collectors.toMap;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,7 +25,6 @@ import org.reciplease.service.PendingPantryService;
 import org.reciplease.service.PendingSuggestionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,7 +42,6 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("api/pantry/pending")
-@Validated
 @Tag(name = "Pantry")
 @RequiredArgsConstructor
 public class PendingPantryController {
@@ -147,14 +143,13 @@ public class PendingPantryController {
     public ResponseEntity<PantryItemDto> complete(
             @CurrentHouse final String houseId,
             @PathVariable final String uuid,
-            @RequestParam(defaultValue = "1") @Min(1) @Max(PendingSuggestionService.MAX_COUNT) final int count,
             @Valid @RequestBody final PantryItemRequest itemRequest) {
         final var existing = pendingPantryService.findById(uuid);
         if (existing.isEmpty() || !houseAccess.belongsToHeaderHouse(existing.get())) {
             return ResponseEntity.notFound().build();
         }
 
-        final var savedItem = pendingPantryService.complete(uuid, itemRequest.toEntity(houseId), count);
+        final var savedItem = pendingPantryService.complete(uuid, itemRequest.toEntity(houseId));
         suggestionService.discard(uuid);
         return ResponseEntity.status(HttpStatus.CREATED).body(PantryItemDto.from(savedItem));
     }

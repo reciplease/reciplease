@@ -38,7 +38,7 @@ class PendingSuggestionRepositoryTest {
     void shouldSaveAndReadAReadySuggestion() {
         repository.save(PendingSuggestion.pending("p1", Set.of(Field.EXPIRATION, Field.MEASURE))
                 .withExpiration(LocalDate.of(2027, 3, 12))
-                .withMeasure("g", 400d, 2));
+                .withMeasure("g", 400d));
 
         var found = repository.findByPendingId("p1").orElseThrow();
 
@@ -47,7 +47,6 @@ class PendingSuggestionRepositoryTest {
         assertThat(found.expiration(), is(LocalDate.of(2027, 3, 12)));
         assertThat(found.measure(), is("g"));
         assertThat(found.amount(), is(400d));
-        assertThat(found.count(), is(2));
         assertThat(found.updatedAt(), is(notNullValue()));
     }
 

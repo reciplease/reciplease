@@ -53,15 +53,6 @@ public class PendingPantryService {
      * whose delete didn't.
      */
     public PantryItem complete(final String pendingId, final PantryItem item) {
-        return complete(pendingId, item, 1);
-    }
-
-    /**
-     * As {@link #complete(String, PantryItem)}, for a pack of several identical items: the
-     * first keeps the pending id and the rest get the deterministic ids {@code <pendingId>-2},
-     * {@code -3}, ..., so retrying a half-finished completion overwrites rather than duplicates.
-     */
-    public PantryItem complete(final String pendingId, final PantryItem item, final int count) {
         final var pending = pendingPantryRepository
                 .findById(pendingId)
                 .orElseThrow(() -> new IllegalArgumentException("Pending pantry item does not exist"));
@@ -96,22 +87,6 @@ public class PendingPantryService {
                 null);
 
         final var saved = pantryRepository.save(merged);
-        for (var number = 2; number <= count; number++) {
-            pantryRepository.save(new PantryItem(
-                    pendingId + "-" + number,
-                    merged.createdBy(),
-                    merged.houseId(),
-                    merged.name(),
-                    merged.brand(),
-                    merged.measure(),
-                    merged.amount(),
-                    merged.remaining(),
-                    merged.expiration(),
-                    merged.barcode(),
-                    merged.image(),
-                    merged.createdAt(),
-                    null));
-        }
         pendingPantryRepository.deleteById(pendingId);
         return saved;
     }

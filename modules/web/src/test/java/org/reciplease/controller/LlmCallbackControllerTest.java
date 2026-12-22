@@ -63,11 +63,11 @@ class LlmCallbackControllerTest {
     void storesMeasure() throws Exception {
         var body = """
                 {"status":"done","metadata":{"pendingId":"p1","field":"measure"},
-                 "result":{"json":{"measure":{"amount":113,"unit":"g","count":2}}}}""";
+                 "result":{"json":{"measure":{"amount":400,"unit":"g"}}}}""";
 
         callback(body, sign(body), 204);
 
-        verify(suggestionService).completeMeasure("p1", "g", 113d, 2);
+        verify(suggestionService).completeMeasure("p1", "g", 400d);
     }
 
     @Test
@@ -84,7 +84,7 @@ class LlmCallbackControllerTest {
         callback(measure, sign(measure), 204);
 
         verify(suggestionService).completeExpiration("p1", null);
-        verify(suggestionService).completeMeasure("p1", null, null, null);
+        verify(suggestionService).completeMeasure("p1", null, null);
     }
 
     @Test
@@ -113,6 +113,6 @@ class LlmCallbackControllerTest {
         callback(body, "sha256=00", 401);
         callback(body, "", 401);
 
-        verify(suggestionService, never()).completeMeasure(any(), any(), any(), any());
+        verify(suggestionService, never()).completeMeasure(any(), any(), any());
     }
 }

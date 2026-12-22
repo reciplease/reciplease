@@ -17,8 +17,6 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class PendingSuggestionService {
-    public static final int MAX_COUNT = 50;
-
     private final PendingSuggestionRepository suggestionRepository;
     private final Optional<SuggestionJobPort> jobPort;
 
@@ -39,15 +37,10 @@ public class PendingSuggestionService {
         update(pendingId, suggestion -> suggestion.withExpiration(expiration));
     }
 
-    public void completeMeasure(final String pendingId, final String unit, final Double amount, final Integer count) {
+    public void completeMeasure(final String pendingId, final String unit, final Double amount) {
         final var measure = Measure.fromId(unit).filter(m -> amount != null && amount > 0);
-        final Integer itemCount = measure.isEmpty() ? null : saneCount(count);
         update(pendingId, suggestion -> suggestion.withMeasure(
-                measure.map(Measure::getMeasureId).orElse(null), measure.isPresent() ? amount : null, itemCount));
-    }
-
-    private static int saneCount(final Integer count) {
-        return count == null || count < 1 || count > MAX_COUNT ? 1 : count;
+                measure.map(Measure::getMeasureId).orElse(null), measure.isPresent() ? amount : null));
     }
 
     public void fail(final String pendingId, final Field field) {
