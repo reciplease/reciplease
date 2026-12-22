@@ -68,6 +68,20 @@ class LlmQueueSuggestionAdapterTest {
     }
 
     @Test
+    @DisplayName("is created by Spring only when the queue URL is configured")
+    void isConditionalOnTheUrl() {
+        final var runner = new org.springframework.boot.test.context.runner.ApplicationContextRunner()
+                .withUserConfiguration(LlmQueueSuggestionAdapter.class);
+
+        runner.run(context -> assertThat(context.containsBean("llmQueueSuggestionAdapter"), is(false)));
+        runner.withPropertyValues(
+                        "reciplease.llm-queue.url=http://queue:8300",
+                        "reciplease.llm-queue.token=tok",
+                        "reciplease.llm-queue.callback-url=https://app.example/cb")
+                .run(context -> assertThat(context.containsBean("llmQueueSuggestionAdapter"), is(true)));
+    }
+
+    @Test
     @DisplayName("reports false when the queue is unavailable")
     void reportsFailure() {
         mockServer.expect(requestTo("http://queue:8300/v1/jobs")).andRespond(withServerError());

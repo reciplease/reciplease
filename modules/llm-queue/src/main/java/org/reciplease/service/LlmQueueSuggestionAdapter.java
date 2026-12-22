@@ -5,6 +5,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import org.reciplease.model.Measure;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
@@ -24,6 +25,7 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
     private final String callbackUrl;
     private final String model;
 
+    @Autowired
     public LlmQueueSuggestionAdapter(
             @Value("${reciplease.llm-queue.url}") final String url,
             @Value("${reciplease.llm-queue.token}") final String token,
