@@ -25,7 +25,9 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
             + "occurrence of that day and month on or after today. Use null if no date is legible.";
     private static final String MEASURE_PROMPT = "This is a photo of a grocery pack. What net weight, volume or count "
             + "is printed on it? Examples: '400g' is amount 400, unit g; '1.5 litres' is amount 1.5, unit l; "
-            + "'8 pack' is amount 8, unit item. Use null if no quantity is visible.";
+            + "'8 pack' is amount 8, unit item; '226g (2x113g)' is amount 2, unit item, because the pack states "
+            + "separate items. Prefer a count of items whenever the pack states one. Use null if no quantity is "
+            + "visible.";
 
     private final RestClient restClient;
     private final String token;
