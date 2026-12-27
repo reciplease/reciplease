@@ -11,6 +11,9 @@ public record PendingSuggestion(
         LocalDate expiration,
         String measure,
         Double amount,
+        String barcode,
+        String name,
+        String brand,
         Set<Field> awaiting,
         Instant updatedAt) {
 
@@ -22,7 +25,9 @@ public record PendingSuggestion(
 
     public enum Field {
         EXPIRATION,
-        MEASURE
+        MEASURE,
+        BARCODE,
+        PRODUCT
     }
 
     public PendingSuggestion {
@@ -30,31 +35,62 @@ public record PendingSuggestion(
     }
 
     public static PendingSuggestion pending(final String pendingId, final Set<Field> awaiting) {
-        return new PendingSuggestion(pendingId, Status.PENDING, null, null, null, awaiting, null);
+        return new PendingSuggestion(pendingId, Status.PENDING, null, null, null, null, null, null, awaiting, null);
     }
 
     public PendingSuggestion failed() {
-        return new PendingSuggestion(pendingId, Status.FAILED, expiration, measure, amount, Set.of(), updatedAt);
+        return new PendingSuggestion(
+                pendingId, Status.FAILED, expiration, measure, amount, barcode, name, brand, Set.of(), updatedAt);
     }
 
     public PendingSuggestion withExpiration(final LocalDate read) {
-        return settle(Field.EXPIRATION, read, measure, amount);
+        return new PendingSuggestion(
+                        pendingId, status, read, measure, amount, barcode, name, brand, awaiting, updatedAt)
+                .withoutField(Field.EXPIRATION);
     }
 
     public PendingSuggestion withMeasure(final String readMeasure, final Double readAmount) {
-        return settle(Field.MEASURE, expiration, readMeasure, readAmount);
+        return new PendingSuggestion(
+                        pendingId,
+                        status,
+                        expiration,
+                        readMeasure,
+                        readAmount,
+                        barcode,
+                        name,
+                        brand,
+                        awaiting,
+                        updatedAt)
+                .withoutField(Field.MEASURE);
+    }
+
+    public PendingSuggestion withBarcode(final String readBarcode) {
+        return new PendingSuggestion(
+                        pendingId, status, expiration, measure, amount, readBarcode, name, brand, awaiting, updatedAt)
+                .withoutField(Field.BARCODE);
+    }
+
+    public PendingSuggestion withProduct(final String readName, final String readBrand) {
+        return new PendingSuggestion(
+                        pendingId,
+                        status,
+                        expiration,
+                        measure,
+                        amount,
+                        barcode,
+                        readName,
+                        readBrand,
+                        awaiting,
+                        updatedAt)
+                .withoutField(Field.PRODUCT);
     }
 
     public PendingSuggestion withoutField(final Field field) {
-        return settle(field, expiration, measure, amount);
-    }
-
-    private PendingSuggestion settle(
-            final Field field, final LocalDate newExpiration, final String newMeasure, final Double newAmount) {
         final var remaining = EnumSet.noneOf(Field.class);
         remaining.addAll(awaiting);
         remaining.remove(field);
-        final var status = remaining.isEmpty() ? Status.READY : Status.PENDING;
-        return new PendingSuggestion(pendingId, status, newExpiration, newMeasure, newAmount, remaining, updatedAt);
+        final var newStatus = remaining.isEmpty() ? Status.READY : Status.PENDING;
+        return new PendingSuggestion(
+                pendingId, newStatus, expiration, measure, amount, barcode, name, brand, remaining, updatedAt);
     }
 }

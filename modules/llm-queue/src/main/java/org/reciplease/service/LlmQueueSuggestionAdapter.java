@@ -27,6 +27,16 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
             + "Give the quantity as printed, for example '400g', '1.5 litres', '8 crumpets' or '226g (2x113g)'. "
             + "If no weight, volume or count is printed, the product is a single item: answer '1 item'.";
 
+    private static final String BARCODE_PROMPT = "This is a photo of a product barcode. Reply with the number "
+            + "printed under the bars: every digit, including any small ones at either side. Use null if the digits "
+            + "are not legible.";
+    private static final String PRODUCT_PROMPT = "Identify this grocery product from the photos of its packaging "
+            + "and any details given below. name: what a recipe would call this ingredient, in lowercase, without "
+            + "brand, pack size or marketing words, keeping the variety that matters when cooking (for example "
+            + "'cherry tomatoes', 'semi-skimmed milk', 'smoked paprika'). brand: the brand or shop own-label as "
+            + "written on the pack, for example 'Heinz' or 'Sainsbury's'. Use null for anything you cannot tell; "
+            + "do not guess.";
+
     private final RestClient restClient;
     private final String token;
     private final String callbackUrl;
@@ -57,25 +67,35 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
 
     @Override
     public boolean submit(
-            final String pendingId,
-            final byte[] expirationImage,
-            final byte[] measureImage,
-            final String productHint) {
+            final String pendingId, final byte[] expirationImage, final byte[] measureImage, final String productHint) {
         final var today = LocalDate.now(clock);
         return (!present(expirationImage)
                         || post(
                                 pendingId,
                                 "expiration",
                                 withHint(EXPIRATION_PROMPT.formatted(today), productHint),
-                                expirationImage,
+                                List.of(expirationImage),
                                 expirationSchema()))
                 && (!present(measureImage)
                         || post(
                                 pendingId,
                                 "measure",
                                 withHint(MEASURE_PROMPT, productHint),
-                                measureImage,
+                                List.of(measureImage),
                                 quantitySchema()));
+    }
+
+    @Override
+    public boolean submitBarcode(final String pendingId, final byte[] barcodeImage) {
+        return post(pendingId, "barcode", BARCODE_PROMPT, List.of(barcodeImage), barcodeSchema());
+    }
+
+    @Override
+    public boolean submitProduct(final String pendingId, final List<byte[]> packImages, final String productHint) {
+        final var prompt = productHint == null || productHint.isBlank()
+                ? PRODUCT_PROMPT
+                : PRODUCT_PROMPT + "\nA product database entry for its barcode says: " + productHint + ".";
+        return post(pendingId, "product", prompt, packImages, productSchema());
     }
 
     private static String withHint(final String prompt, final String productHint) {
@@ -90,24 +110,37 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
             final String pendingId,
             final String field,
             final String prompt,
-            final byte[] image,
+            final List<byte[]> images,
             final Map<String, Object> format) {
         final var job = Map.of(
-                "key", pendingId + ":" + field + ":" + clock.millis(),
-                "priority", PRIORITY,
-                "max_attempts", MAX_ATTEMPTS,
-                "callback_url", callbackUrl,
-                "metadata", Map.of("pendingId", pendingId, "field", field),
+                "key",
+                pendingId + ":" + field + ":" + clock.millis(),
+                "priority",
+                PRIORITY,
+                "max_attempts",
+                MAX_ATTEMPTS,
+                "callback_url",
+                callbackUrl,
+                "metadata",
+                Map.of("pendingId", pendingId, "field", field),
                 "request",
                 Map.of(
-                        "model", model,
-                        "prompt", prompt,
-                        "images", List.of(Base64.getEncoder().encodeToString(image)),
-                        "format", format,
-                        "options", Map.of("num_ctx", 8192),
-                        "think", false,
-                        "keep_alive", "10m",
-                        "timeout", 300));
+                        "model",
+                        model,
+                        "prompt",
+                        prompt,
+                        "images",
+                        images.stream().map(Base64.getEncoder()::encodeToString).toList(),
+                        "format",
+                        format,
+                        "options",
+                        Map.of("num_ctx", 8192),
+                        "think",
+                        false,
+                        "keep_alive",
+                        "10m",
+                        "timeout",
+                        300));
         try {
             restClient
                     .post()
@@ -127,16 +160,40 @@ public class LlmQueueSuggestionAdapter implements SuggestionJobPort {
         return objectWith("expiration", Map.of("anyOf", List.of(date, Map.of("type", "null"))));
     }
 
+    static Map<String, Object> barcodeSchema() {
+        return objectWith("barcode", nullableString());
+    }
+
+    static Map<String, Object> productSchema() {
+        return Map.of(
+                "type",
+                "object",
+                "required",
+                List.of("name", "brand"),
+                "additionalProperties",
+                false,
+                "properties",
+                Map.of("name", nullableString(), "brand", nullableString()));
+    }
+
+    private static Map<String, Object> nullableString() {
+        return Map.of("anyOf", List.of(Map.of("type", "string"), Map.of("type", "null")));
+    }
+
     static Map<String, Object> quantitySchema() {
         return objectWith("quantity", Map.of("type", "string"));
     }
 
     private static Map<String, Object> objectWith(final String property, final Map<String, Object> propertySchema) {
         return Map.of(
-                "type", "object",
-                "required", List.of(property),
-                "additionalProperties", false,
-                "properties", Map.of(property, propertySchema));
+                "type",
+                "object",
+                "required",
+                List.of(property),
+                "additionalProperties",
+                false,
+                "properties",
+                Map.of(property, propertySchema));
     }
 
     private static boolean present(final byte[] image) {

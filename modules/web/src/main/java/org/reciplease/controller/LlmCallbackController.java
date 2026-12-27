@@ -64,12 +64,21 @@ public class LlmCallbackController {
             suggestionService.fail(pendingId, field);
             return ResponseEntity.noContent().build();
         }
-        if (field == Field.EXPIRATION) {
-            suggestionService.completeExpiration(pendingId, parseDate(extracted.path("expiration")));
-        } else {
-            suggestionService.completeQuantity(pendingId, extracted.path("quantity").asString(""));
+        switch (field) {
+            case EXPIRATION -> suggestionService.completeExpiration(pendingId, parseDate(extracted.path("expiration")));
+            case MEASURE ->
+                suggestionService.completeQuantity(
+                        pendingId, extracted.path("quantity").asString(""));
+            case BARCODE -> suggestionService.completeBarcode(pendingId, text(extracted.path("barcode")));
+            case PRODUCT ->
+                suggestionService.completeProduct(
+                        pendingId, text(extracted.path("name")), text(extracted.path("brand")));
         }
         return ResponseEntity.noContent().build();
+    }
+
+    private static String text(final JsonNode node) {
+        return node.isString() ? node.asString() : null;
     }
 
     private boolean validSignature(final String signature, final byte[] body) {

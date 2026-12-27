@@ -71,6 +71,23 @@ class LlmCallbackControllerTest {
     }
 
     @Test
+    @DisplayName("signed barcode and product callbacks store the digits, name and brand")
+    void storesBarcodeAndProduct() throws Exception {
+        var barcode = """
+                {"status":"done","metadata":{"pendingId":"p1","field":"barcode"},
+                 "result":{"json":{"barcode":"5000157024671"}}}""";
+        var product = """
+                {"status":"done","metadata":{"pendingId":"p1","field":"product"},
+                 "result":{"json":{"name":"tomato ketchup","brand":null}}}""";
+
+        callback(barcode, sign(barcode), 204);
+        callback(product, sign(product), 204);
+
+        verify(suggestionService).completeBarcode("p1", "5000157024671");
+        verify(suggestionService).completeProduct("p1", "tomato ketchup", null);
+    }
+
+    @Test
     @DisplayName("nulls and an unparseable date are stored as nothing read")
     void storesNothingRead() throws Exception {
         var date = """

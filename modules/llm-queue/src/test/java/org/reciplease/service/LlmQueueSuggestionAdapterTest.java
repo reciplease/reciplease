@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -57,7 +58,8 @@ class LlmQueueSuggestionAdapterTest {
                 .andExpect(jsonPath("$.metadata.field").value("expiration"))
                 .andExpect(jsonPath("$.request.model").value("m"))
                 .andExpect(jsonPath("$.request.images.length()").value(1))
-                .andExpect(jsonPath("$.request.images[0]").value(Base64.getEncoder().encodeToString(expiration)))
+                .andExpect(jsonPath("$.request.images[0]")
+                        .value(Base64.getEncoder().encodeToString(expiration)))
                 .andExpect(jsonPath("$.request.format.required[0]").value("expiration"))
                 .andExpect(content().string(containsString("Today is 2026-12-22")))
                 .andRespond(withSuccess("{\"id\":\"j1\"}", MediaType.APPLICATION_JSON));
@@ -65,7 +67,8 @@ class LlmQueueSuggestionAdapterTest {
                 .expect(requestTo(JOBS))
                 .andExpect(jsonPath("$.key").value(startsWith("p1:measure:")))
                 .andExpect(jsonPath("$.metadata.field").value("measure"))
-                .andExpect(jsonPath("$.request.images[0]").value(Base64.getEncoder().encodeToString(measure)))
+                .andExpect(jsonPath("$.request.images[0]")
+                        .value(Base64.getEncoder().encodeToString(measure)))
                 .andExpect(jsonPath("$.request.format.required[0]").value("quantity"))
                 .andExpect(content().string(containsString("226g (2x113g)")))
                 .andRespond(withSuccess("{\"id\":\"j2\"}", MediaType.APPLICATION_JSON));
@@ -95,6 +98,40 @@ class LlmQueueSuggestionAdapterTest {
                 .andRespond(withSuccess("{\"id\":\"j\"}", MediaType.APPLICATION_JSON));
 
         assertThat(adapter.submit("p1", new byte[] {1}, null, "Heinz Mayo Ketchup, pack size 425 g"), is(true));
+        mockServer.verify();
+    }
+
+    @Test
+    @DisplayName("asks for the digits under a barcode")
+    void submitsBarcodeJob() {
+        mockServer
+                .expect(requestTo(JOBS))
+                .andExpect(jsonPath("$.key").value(startsWith("p1:barcode:")))
+                .andExpect(jsonPath("$.metadata.field").value("barcode"))
+                .andExpect(jsonPath("$.request.images.length()").value(1))
+                .andExpect(jsonPath("$.request.format.required[0]").value("barcode"))
+                .andRespond(withSuccess("{\"id\":\"j\"}", MediaType.APPLICATION_JSON));
+
+        assertThat(adapter.submitBarcode("p1", new byte[] {1}), is(true));
+        mockServer.verify();
+    }
+
+    @Test
+    @DisplayName("asks for a name and brand from every pack photo and the catalogue entry")
+    void submitsProductJob() {
+        mockServer
+                .expect(requestTo(JOBS))
+                .andExpect(jsonPath("$.key").value(startsWith("p1:product:")))
+                .andExpect(jsonPath("$.metadata.field").value("product"))
+                .andExpect(jsonPath("$.request.images.length()").value(2))
+                .andExpect(jsonPath("$.request.format.required[0]").value("name"))
+                .andExpect(jsonPath("$.request.format.required[1]").value("brand"))
+                .andExpect(content().string(containsString("Tomato Ketchup (Heinz)")))
+                .andRespond(withSuccess("{\"id\":\"j\"}", MediaType.APPLICATION_JSON));
+
+        assertThat(
+                adapter.submitProduct("p1", List.of(new byte[] {1}, new byte[] {2}), "Tomato Ketchup (Heinz)"),
+                is(true));
         mockServer.verify();
     }
 

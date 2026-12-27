@@ -3,12 +3,14 @@ package org.reciplease.service;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,10 +21,13 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.reciplease.model.FoodCatalogEntry;
+import org.reciplease.model.PantryItem;
 import org.reciplease.model.PendingPantryItem;
 import org.reciplease.model.PendingSuggestion;
 import org.reciplease.model.PendingSuggestion.Field;
 import org.reciplease.model.PendingSuggestion.Status;
+import org.reciplease.repository.PantryRepository;
+import org.reciplease.repository.PendingPantryRepository;
 import org.reciplease.repository.PendingSuggestionRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,11 +44,125 @@ class PendingSuggestionServiceTest {
     @Mock
     FoodCatalogPort foodCatalog;
 
+    @Mock
+    PendingPantryRepository pendingRepository;
+
+    @Mock
+    PantryRepository pantryRepository;
+
     PendingSuggestionService service;
 
     @BeforeEach
     void setUp() {
-        service = new PendingSuggestionService(repository, Optional.of(jobPort), foodCatalog);
+        service = new PendingSuggestionService(
+                repository, Optional.of(jobPort), foodCatalog, pendingRepository, pantryRepository);
+    }
+
+    private static final String BARCODE = "5000157024671";
+
+    private static PendingPantryItem scanned(final String barcode, final byte[] barcodeImage, final byte[] measure) {
+        return new PendingPantryItem("p1", null, "house-1", barcodeImage, barcode, null, measure, null, null, null);
+    }
+
+    private void stubNewRequest() {
+        when(repository.findByPendingId("p1")).thenReturn(Optional.empty());
+        when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(jobPort.submit(any(), any(), any(), any())).thenReturn(true);
+    }
+
+    @Test
+    @DisplayName("an unscanned barcode photo is read first, with the name and brand still to come")
+    void asksForBarcodeThenProduct() {
+        stubNewRequest();
+        when(jobPort.submitBarcode("p1", PHOTO)).thenReturn(true);
+
+        service.request(scanned(null, PHOTO, null));
+
+        verify(repository).save(PendingSuggestion.pending("p1", Set.of(Field.BARCODE, Field.PRODUCT)));
+        verify(jobPort, never()).submitProduct(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("a live-scanned barcode goes straight to picking the name and brand, with the catalogue entry")
+    void asksForProductWithHint() {
+        stubNewRequest();
+        when(foodCatalog.lookupByBarcode(BARCODE))
+                .thenReturn(Optional.of(new FoodCatalogEntry(BARCODE, "Tomato Ketchup", "Heinz", null, "460 g")));
+        when(jobPort.submitProduct("p1", List.of(), "Tomato Ketchup (Heinz), pack size 460 g"))
+                .thenReturn(true);
+
+        service.request(scanned(BARCODE, null, null));
+
+        verify(repository).save(PendingSuggestion.pending("p1", Set.of(Field.PRODUCT)));
+        verify(jobPort).submitProduct("p1", List.of(), "Tomato Ketchup (Heinz), pack size 460 g");
+    }
+
+    @Test
+    @DisplayName("a barcode already in the pantry is not renamed by the model")
+    void keepsPantryName() {
+        when(repository.findByPendingId("p1")).thenReturn(Optional.empty());
+        when(pantryRepository.findByBarcode("house-1", BARCODE)).thenReturn(List.of(mock(PantryItem.class)));
+
+        service.request(scanned(BARCODE, null, null));
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("a read barcode is stored and then used to pick the name and brand")
+    void readBarcodeStartsProductJob() {
+        stubExisting(PendingSuggestion.pending("p1", Set.of(Field.BARCODE, Field.PRODUCT)));
+        when(pendingRepository.findById("p1")).thenReturn(Optional.of(scanned(null, PHOTO, null)));
+        when(foodCatalog.lookupByBarcode(BARCODE))
+                .thenReturn(Optional.of(new FoodCatalogEntry(BARCODE, "Tomato Ketchup", null, null)));
+        when(jobPort.submitProduct("p1", List.of(PHOTO), "Tomato Ketchup")).thenReturn(true);
+
+        service.completeBarcode("p1", "5 000157 024671");
+
+        var saved = savedSuggestion();
+        assertThat(saved.barcode(), is(BARCODE));
+        assertThat(saved.status(), is(Status.PENDING));
+        assertThat(saved.awaiting(), is(Set.of(Field.PRODUCT)));
+        verify(jobPort).submitProduct("p1", List.of(PHOTO), "Tomato Ketchup");
+    }
+
+    @Test
+    @DisplayName("a barcode that could not be read still lets the photos name the product")
+    void failedBarcodeStillNamesProduct() {
+        stubExisting(PendingSuggestion.pending("p1", Set.of(Field.BARCODE, Field.PRODUCT)));
+        when(pendingRepository.findById("p1")).thenReturn(Optional.of(scanned(null, PHOTO, null)));
+        when(jobPort.submitProduct("p1", List.of(PHOTO), null)).thenReturn(true);
+
+        service.fail("p1", Field.BARCODE);
+
+        verify(jobPort).submitProduct("p1", List.of(PHOTO), null);
+    }
+
+    @Test
+    @DisplayName("if the name job cannot be queued the suggestion stops waiting for it")
+    void unqueuedProductJobDoesNotBlock() {
+        stubExisting(PendingSuggestion.pending("p1", Set.of(Field.BARCODE, Field.PRODUCT)));
+        when(pendingRepository.findById("p1")).thenReturn(Optional.of(scanned(null, PHOTO, null)));
+        when(jobPort.submitProduct("p1", List.of(PHOTO), null)).thenReturn(false);
+
+        service.completeBarcode("p1", null);
+
+        var saved = ArgumentCaptor.forClass(PendingSuggestion.class);
+        verify(repository, times(2)).save(saved.capture());
+        assertThat(saved.getAllValues().get(1).status(), is(Status.READY));
+    }
+
+    @Test
+    @DisplayName("the picked name and brand are stored, blanks counting as nothing")
+    void storesNameAndBrand() {
+        stubExisting(PendingSuggestion.pending("p1", Set.of(Field.PRODUCT)));
+
+        service.completeProduct("p1", " tomato ketchup ", "  ");
+
+        var saved = savedSuggestion();
+        assertThat(saved.status(), is(Status.READY));
+        assertThat(saved.name(), is("tomato ketchup"));
+        assertThat(saved.brand(), is((String) null));
     }
 
     private static PendingPantryItem item(final byte[] expiration, final byte[] measure) {
@@ -77,12 +196,17 @@ class PendingSuggestionServiceTest {
     @Test
     @DisplayName("request tells the model what the barcode says the product is")
     void requestPassesProductHint() {
-        var withBarcode = new PendingPantryItem("p1", null, "house-1", null, "5000157143365", PHOTO, null, null, null, null);
+        var withBarcode =
+                new PendingPantryItem("p1", null, "house-1", null, "5000157143365", PHOTO, null, null, null, null);
         when(repository.findByPendingId("p1")).thenReturn(Optional.empty());
         when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
         when(foodCatalog.lookupByBarcode("5000157143365"))
-                .thenReturn(Optional.of(new FoodCatalogEntry("5000157143365", "Mayo Ketchup Sauce", "Heinz", null, "425 g")));
-        when(jobPort.submit("p1", PHOTO, null, "Mayo Ketchup Sauce (Heinz), pack size 425 g")).thenReturn(true);
+                .thenReturn(Optional.of(
+                        new FoodCatalogEntry("5000157143365", "Mayo Ketchup Sauce", "Heinz", null, "425 g")));
+        when(jobPort.submit("p1", PHOTO, null, "Mayo Ketchup Sauce (Heinz), pack size 425 g"))
+                .thenReturn(true);
+        when(jobPort.submitProduct("p1", List.of(), "Mayo Ketchup Sauce (Heinz), pack size 425 g"))
+                .thenReturn(true);
 
         service.request(withBarcode);
 
@@ -107,9 +231,11 @@ class PendingSuggestionServiceTest {
     @DisplayName("request retries a failed suggestion but skips photoless items, live suggestions and no queue")
     void requestSkips() {
         service.request(item(null, new byte[0]));
-        when(repository.findByPendingId("p1")).thenReturn(Optional.of(PendingSuggestion.pending("p1", Set.of(Field.MEASURE))));
+        when(repository.findByPendingId("p1"))
+                .thenReturn(Optional.of(PendingSuggestion.pending("p1", Set.of(Field.MEASURE))));
         service.request(item(PHOTO, null));
-        new PendingSuggestionService(repository, Optional.empty(), foodCatalog).request(item(PHOTO, null));
+        new PendingSuggestionService(repository, Optional.empty(), foodCatalog, pendingRepository, pantryRepository)
+                .request(item(PHOTO, null));
 
         verify(jobPort, never()).submit(any(), any(), any(), any());
         verify(repository, never()).save(any());

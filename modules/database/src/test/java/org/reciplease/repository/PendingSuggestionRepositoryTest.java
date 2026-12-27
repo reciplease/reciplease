@@ -51,6 +51,20 @@ class PendingSuggestionRepositoryTest {
     }
 
     @Test
+    void shouldKeepTheReadBarcodeNameAndBrand() {
+        repository.save(PendingSuggestion.pending("p1", Set.of(Field.BARCODE, Field.PRODUCT))
+                .withBarcode("5000157024671")
+                .withProduct("tomato ketchup", "Heinz"));
+
+        var found = repository.findByPendingId("p1").orElseThrow();
+
+        assertThat(found.barcode(), is("5000157024671"));
+        assertThat(found.name(), is("tomato ketchup"));
+        assertThat(found.brand(), is("Heinz"));
+        assertThat(found.status(), is(PendingSuggestion.Status.READY));
+    }
+
+    @Test
     void shouldFindSeveralByPendingId() {
         repository.save(PendingSuggestion.pending("p1", Set.of()));
         repository.save(PendingSuggestion.pending("p2", Set.of()));

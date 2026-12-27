@@ -25,6 +25,9 @@ public class PendingSuggestionDocument {
     private LocalDate expiration;
     private String measure;
     private Double amount;
+    private String barcode;
+    private String name;
+    private String brand;
     private Set<PendingSuggestion.Field> awaiting;
 
     @LastModifiedDate
@@ -37,12 +40,16 @@ public class PendingSuggestionDocument {
                 .expiration(suggestion.expiration())
                 .measure(suggestion.measure())
                 .amount(suggestion.amount())
+                .barcode(suggestion.barcode())
+                .name(suggestion.name())
+                .brand(suggestion.brand())
                 .awaiting(suggestion.awaiting())
                 .updatedAt(suggestion.updatedAt())
                 .build();
     }
 
     public PendingSuggestion toModel() {
-        return new PendingSuggestion(pendingId, status, expiration, measure, amount, awaiting, updatedAt);
+        return new PendingSuggestion(
+                pendingId, status, expiration, measure, amount, barcode, name, brand, awaiting, updatedAt);
     }
 }

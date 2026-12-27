@@ -24,12 +24,21 @@ public class PendingSuggestionDto {
 
     Double amount;
 
+    String barcode;
+
+    String name;
+
+    String brand;
+
     public static PendingSuggestionDto from(final PendingSuggestion suggestion) {
         return PendingSuggestionDto.builder()
                 .status(suggestion.status())
                 .expiration(suggestion.expiration())
                 .measure(suggestion.measure())
                 .amount(suggestion.amount())
+                .barcode(suggestion.barcode())
+                .name(suggestion.name())
+                .brand(suggestion.brand())
                 .build();
     }
 }
