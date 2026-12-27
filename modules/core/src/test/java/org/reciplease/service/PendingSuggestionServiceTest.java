@@ -153,6 +153,16 @@ class PendingSuggestionServiceTest {
     }
 
     @Test
+    @DisplayName("the word null, which the model sometimes writes instead of a null, is nothing")
+    void ignoresSpelledOutNull() {
+        stubExisting(PendingSuggestion.pending("p1", Set.of(Field.PRODUCT)));
+
+        service.completeProduct("p1", "bananas", "null");
+
+        assertThat(savedSuggestion().brand(), is((String) null));
+    }
+
+    @Test
     @DisplayName("the picked name and brand are stored, blanks counting as nothing")
     void storesNameAndBrand() {
         stubExisting(PendingSuggestion.pending("p1", Set.of(Field.PRODUCT)));

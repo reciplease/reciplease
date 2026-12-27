@@ -77,7 +77,12 @@ public class PendingSuggestionService {
     }
 
     public void completeProduct(final String pendingId, final String name, final String brand) {
-        update(pendingId, suggestion -> suggestion.withProduct(trimToNull(name), trimToNull(brand)));
+        update(pendingId, suggestion -> suggestion.withProduct(readText(name), readText(brand)));
+    }
+
+    private static String readText(final String answer) {
+        final var trimmed = trimToNull(answer);
+        return "null".equalsIgnoreCase(trimmed) ? null : trimmed;
     }
 
     public void fail(final String pendingId, final Field field) {
