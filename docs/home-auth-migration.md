@@ -51,7 +51,7 @@ Frontend (`reciplease-nextjs`) only:
 - Add a NextAuth OIDC provider with id `home` in `src/lib/auth-options.ts`: discovery from
   `https://id.rhyssaldanha.org/.well-known/openid-configuration`, scopes `openid email profile`,
   PKCE and state checks, `providerAccountId` from `sub`. New environment variables
-  `HOME_OIDC_CLIENT_ID` and `HOME_OIDC_CLIENT_SECRET` (Netlify and local).
+  `HOME_OIDC_CLIENT_ID` and `HOME_OIDC_CLIENT_SECRET` (where the web app is hosted, and local).
 - Callback URL in Pocket ID: `<site>/api/auth/callback/home`.
 - Add `home` to `ALL_PROVIDERS` in `src/components/LinkedAccounts.tsx`.
 - **Keep it off the login page.** Signing in with an identity that is not linked creates a new,
@@ -95,7 +95,7 @@ the same house.
 
 ## To check before phase 1
 
-- Netlify's server functions can reach Pocket ID's token and discovery addresses through
+- The web app's server side can reach Pocket ID's token and discovery addresses through
   Cloudflare.
 - Signing in works on the colour e-ink tablet, by passkey or by approving from a phone.
 - How deploy previews behave: their changing addresses will not match a registered callback URL.
