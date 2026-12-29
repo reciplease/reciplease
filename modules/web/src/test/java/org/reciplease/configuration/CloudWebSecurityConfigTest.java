@@ -106,13 +106,13 @@ class CloudWebSecurityConfigTest {
     }
 
     @Test
-    @DisplayName("a stale/invalid reciplease-session cookie must not 401 an anonymous passkey endpoint")
-    void anonymousPasskeyEndpointIgnoresAnInvalidBearerCookie() throws Exception {
+    @DisplayName("a stale/invalid reciplease-session cookie must not 401 an anonymous endpoint")
+    void anonymousEndpointIgnoresAnInvalidBearerCookie() throws Exception {
         // Simulates a signed-out user whose lingering NextAuth session still has the proxy
         // forwarding an expired Reciplease JWT: the resource server would normally reject any
         // request bearing a bad bearer token before authorizeHttpRequests() ever runs, which
         // used to 401 this endpoint even though it's meant to work with no session at all.
-        mockMvc.perform(post("/api/passkey/login/test").cookie(new Cookie("reciplease-session", "not-a-real-jwt")))
+        mockMvc.perform(post("/api/auth/logout").cookie(new Cookie("reciplease-session", "not-a-real-jwt")))
                 .andExpect(status().isOk());
     }
 
@@ -124,8 +124,8 @@ class CloudWebSecurityConfigTest {
             return ResponseEntity.status(HttpStatus.CREATED).build();
         }
 
-        @PostMapping("/api/passkey/login/test")
-        ResponseEntity<Void> anonymousPasskeyProbe() {
+        @PostMapping("/api/auth/logout")
+        ResponseEntity<Void> anonymousProbe() {
             return ResponseEntity.ok().build();
         }
     }

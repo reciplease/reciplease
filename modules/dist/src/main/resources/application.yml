@@ -5,10 +5,6 @@ reciplease:
     signing-secret: local-dev-only-secret-do-not-use-in-prod
     access-token-ttl: PT6H
     refresh-token-ttl: P30D
-  webauthn:
-    rp-id: localhost
-    rp-name: Reciplease
-    allowed-origins: http://localhost:3000
 
 springdoc:
   swagger-ui:

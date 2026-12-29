@@ -1,6 +1,8 @@
 # Plan: move sign-in to an OpenID Connect provider
 
-Status: planned on 28 December 2026. Phase 1 built on 29 December 2026.
+Status: planned on 28 December 2026. Phase 1 built on 29 December 2026. Reciplease's own
+passkeys (sign-up, sign-in and linking) were removed the same day, ahead of phases 3 and 4;
+their stored data is still to be dropped.
 
 Replace Reciplease's own sign-in (Google, GitHub and passkeys) with OpenID Connect (OIDC). Any
 provider works; the one used in production is [Pocket ID](https://pocket-id.org), which signs

@@ -10,7 +10,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 /**
  * A user's linked Google Health account. {@code userId} is the {@code @Id} — one connection
- * per Reciplease user, unlike {@link PasskeyCredentialDocument} which is keyed by credential id.
+ * per Reciplease user.
  * <p>
  * {@code createdAt}/{@code updatedAt} are stamped by {@link org.reciplease.service.GoogleHealthAdapter}
  * (via its injected {@code Clock}), not Spring Data auditing: auditing's default "is this new"

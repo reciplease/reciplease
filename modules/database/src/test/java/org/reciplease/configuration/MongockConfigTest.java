@@ -11,7 +11,6 @@ import org.reciplease.model.InviteDocument;
 import org.reciplease.model.PlannedMealDocument;
 import org.reciplease.model.RecipeDocument;
 import org.reciplease.model.UserDocument;
-import org.reciplease.model.WebAuthnChallengeDocument;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
@@ -51,15 +50,6 @@ class MongockConfigTest {
                 .map(info -> info.getIndexFields().toString())
                 .toList();
         assertThat(indexFields, hasItem(containsString("code")));
-    }
-
-    @Test
-    void createsTheWebAuthnChallengeTtlIndex() throws Exception {
-        mongockApplicationRunner.run(new DefaultApplicationArguments());
-
-        final var indexes =
-                mongoTemplate.indexOps(WebAuthnChallengeDocument.class).getIndexInfo();
-        assertThat(indexes.stream().anyMatch(info -> info.getExpireAfter().isPresent()), is(true));
     }
 
     @Test

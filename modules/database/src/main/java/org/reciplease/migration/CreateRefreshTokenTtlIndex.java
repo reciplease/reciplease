@@ -10,8 +10,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
 
 /**
- * Refresh tokens expire at a variable time per-record (30 days from issuance), unlike
- * {@link org.reciplease.model.WebAuthnChallengeDocument}'s fixed 5-minute TTL, so this indexes
+ * Refresh tokens expire at a variable time per-record (30 days from issuance), so this indexes
  * {@link RefreshTokenDocument#getExpiresAt()} in Mongo's "expire at the time stored in the
  * field" TTL mode ({@code expire(Duration.ZERO)}) rather than a fixed offset from creation.
  */

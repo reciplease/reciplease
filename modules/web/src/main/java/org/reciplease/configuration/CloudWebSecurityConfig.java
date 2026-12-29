@@ -40,8 +40,8 @@ import org.springframework.security.web.SecurityFilterChain;
  * first place, authenticated via the {@code X-Internal-Secret} header instead), {@code
  * /api/auth/refresh}/{@code /api/auth/logout} (authenticated via the {@code reciplease-refresh}
  * cookie instead of a bearer access token — the whole point of a refresh token is to recover a
- * session once the access token has expired, so requiring a still-valid one would defeat it),
- * and the passkey signup/login ceremonies (which must work with no session at all) — get their
+ * session once the access token has expired, so requiring a still-valid one would defeat it)
+ * — get their
  * own filter chain ({@link #anonymousFilterChain}) with no {@code oauth2ResourceServer}
  * configured, rather than just a {@code permitAll()} rule in the main one: a stale/expired
  * {@code reciplease-session} cookie forwarded alongside an otherwise-anonymous request (e.g. by
@@ -75,9 +75,7 @@ public class CloudWebSecurityConfig {
                         "/api/auth/exchange",
                         "/api/auth/refresh",
                         "/api/auth/logout",
-                        "/api/llm/callback",
-                        "/api/passkey/signup/**",
-                        "/api/passkey/login/**")
+                        "/api/llm/callback")
                 .sessionManagement(session -> session.sessionCreationPolicy(STATELESS))
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 .csrf(csrf -> csrf.disable())

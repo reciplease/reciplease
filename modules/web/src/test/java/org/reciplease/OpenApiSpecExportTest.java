@@ -16,7 +16,6 @@ import org.reciplease.configuration.ErrorResponseOperationCustomizer;
 import org.reciplease.configuration.ErrorResponseSchemaRegistrar;
 import org.reciplease.configuration.HouseAccess;
 import org.reciplease.configuration.MethodSecurityTestSupport;
-import org.reciplease.configuration.PasskeyConfig;
 import org.reciplease.configuration.ReciplaseJwtService;
 import org.reciplease.configuration.SwaggerConfig;
 import org.reciplease.configuration.WithMockRecipleaseUser;
@@ -24,7 +23,6 @@ import org.reciplease.repository.HouseRepository;
 import org.reciplease.repository.InviteRepository;
 import org.reciplease.repository.UserIdentityRepository;
 import org.reciplease.repository.UserRepository;
-import org.reciplease.repository.WebAuthnChallengeLedger;
 import org.reciplease.service.ApiKeyService;
 import org.reciplease.service.FoodSearchService;
 import org.reciplease.service.GoogleHealthAdapter;
@@ -43,7 +41,6 @@ import org.springdoc.webmvc.core.configuration.SpringDocWebMvcConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.web.webauthn.management.WebAuthnRelyingPartyOperations;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -57,7 +54,6 @@ import org.springframework.test.web.servlet.MockMvc;
 @WithMockRecipleaseUser
 @Import({
     MethodSecurityTestSupport.class,
-    PasskeyConfig.class,
     ReciplaseJwtService.class,
     SwaggerConfig.class,
     ErrorResponseOperationCustomizer.class,
@@ -110,11 +106,6 @@ class OpenApiSpecExportTest {
     @MockitoBean
     private ShoppingListService shoppingListService;
 
-    @MockitoBean
-    private WebAuthnRelyingPartyOperations relyingPartyOperations;
-
-    @MockitoBean
-    private WebAuthnChallengeLedger challengeLedger;
     // GoogleHealthAdapter itself implements FoodConsumptionLoggerPort, so this single mock
     // satisfies both the concrete-typed and port-typed dependencies GoogleHealthController
     // needs — mirroring production, where one bean fulfills both roles. A separate
