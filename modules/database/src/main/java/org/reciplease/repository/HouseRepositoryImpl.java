@@ -87,7 +87,8 @@ public class HouseRepositoryImpl implements HouseRepository {
                 .map(entry -> {
                     final var user = usersById.get(entry.getKey());
                     final var handle = user != null ? user.getHandle() : null;
-                    return new HouseMembership(entry.getKey(), handle, HouseRole.valueOf(entry.getValue()));
+                    final var picture = user != null ? user.getPicture() : null;
+                    return new HouseMembership(entry.getKey(), handle, HouseRole.valueOf(entry.getValue()), picture);
                 })
                 .sorted(Comparator.comparing(HouseMembership::role).thenComparing(membership -> membership.userId()))
                 .collect(Collectors.toList());

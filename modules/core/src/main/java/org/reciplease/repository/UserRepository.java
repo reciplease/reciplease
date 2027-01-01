@@ -35,6 +35,8 @@ public interface UserRepository {
      */
     void updateIdentityEmail(String provider, String providerId, String email);
 
+    void setPicture(String userId, String picture);
+
     /** Sets {@code userId}'s handle; throws {@link HandleTakenException} if already in use by another user. */
     void setHandle(String userId, String handle);
 }

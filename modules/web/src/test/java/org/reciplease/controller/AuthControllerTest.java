@@ -112,6 +112,38 @@ class AuthControllerTest {
     }
 
     @Test
+    void keepsTheProfilePictureTheProviderGives() throws Exception {
+        when(userRepository.findByIdentity("oidc", "sub-1"))
+                .thenReturn(Optional.of(new User("user-1", "my-handle")));
+
+        mockMvc.perform(post("/api/auth/exchange")
+                        .header("X-Internal-Secret", SECRET)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"provider": "oidc", "providerId": "sub-1", "picture": "https://id.example.test/me.png"}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.picture", is("https://id.example.test/me.png")));
+
+        verify(userRepository).setPicture("user-1", "https://id.example.test/me.png");
+    }
+
+    @Test
+    void ignoresAProfilePictureThatIsNotHttps() throws Exception {
+        when(userRepository.findByIdentity("oidc", "sub-1"))
+                .thenReturn(Optional.of(new User("user-1", "my-handle")));
+
+        mockMvc.perform(post("/api/auth/exchange")
+                        .header("X-Internal-Secret", SECRET)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"provider": "oidc", "providerId": "sub-1", "picture": "javascript:alert(1)"}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.picture").doesNotExist());
+
+        verify(userRepository, never()).setPicture(any(), any());
+    }
+
+    @Test
     void loggingInAnExistingUserBackfillsTheStoredEmail() throws Exception {
         when(userRepository.findByIdentity("google", "google-sub-1"))
                 .thenReturn(Optional.of(new User("user-1", "my-handle")));

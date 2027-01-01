@@ -32,11 +32,17 @@ public class UserDocument {
     @Indexed(unique = true, sparse = true)
     private String handle;
 
+    private String picture;
+
     public static UserDocument from(final User user) {
-        return UserDocument.builder().id(user.id()).handle(user.handle()).build();
+        return UserDocument.builder()
+                .id(user.id())
+                .handle(user.handle())
+                .picture(user.picture())
+                .build();
     }
 
     public User toModel() {
-        return new User(id, handle);
+        return new User(id, handle, picture);
     }
 }

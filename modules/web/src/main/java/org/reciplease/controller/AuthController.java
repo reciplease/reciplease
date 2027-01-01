@@ -72,9 +72,11 @@ public class AuthController {
         final boolean linking = request.linkToken() != null;
 
         try {
-            final User user = linking
-                    ? link(request.linkToken(), provider, providerId, email)
-                    : loginOrSignup(provider, providerId, email);
+            final User user = withPicture(
+                    linking
+                            ? link(request.linkToken(), provider, providerId, email)
+                            : loginOrSignup(provider, providerId, email),
+                    request.picture());
 
             final var token = jwtService.mint(user.id());
             final var issued = linking ? null : refreshTokenService.issue(user.id());
@@ -83,10 +85,19 @@ public class AuthController {
                     issued != null ? issued.rawToken() : null,
                     issued != null ? issued.expiresAt() : null,
                     user.id(),
-                    user.handle()));
+                    user.handle(),
+                    user.picture()));
         } catch (final IdentityConflictException e) {
             return ResponseEntity.status(409).build();
         }
+    }
+
+    private User withPicture(final User user, final String picture) {
+        if (picture == null || !picture.startsWith("https://") || picture.equals(user.picture())) {
+            return user;
+        }
+        userRepository.setPicture(user.id(), picture);
+        return new User(user.id(), user.handle(), picture);
     }
 
     private User link(final String linkToken, final String provider, final String providerId, final String email) {
@@ -133,10 +144,14 @@ public class AuthController {
         if (!(result instanceof RefreshTokenService.Rotated rotated)) {
             return ResponseEntity.status(401).build();
         }
-        final var handle =
-                userRepository.findById(rotated.userId()).map(User::handle).orElse(null);
+        final var user = userRepository.findById(rotated.userId());
         return ResponseEntity.ok(new ExchangeResponse(
-                jwtService.mint(rotated.userId()), rotated.rawToken(), rotated.expiresAt(), rotated.userId(), handle));
+                jwtService.mint(rotated.userId()),
+                rotated.rawToken(),
+                rotated.expiresAt(),
+                rotated.userId(),
+                user.map(User::handle).orElse(null),
+                user.map(User::picture).orElse(null)));
     }
 
     /** Revokes the refresh token carried by the {@code reciplease-refresh} cookie, if any. */

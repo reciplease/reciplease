@@ -101,6 +101,23 @@ class HouseRepositoryImplTest {
     }
 
     @Test
+    void membersCarryTheirPictureWhichSettingAHandleKeeps() {
+        userRepository.save(new User("user-1", null));
+        userRepository.setPicture("user-1", "https://id.example.test/me.png");
+        userRepository.setHandle("user-1", "user1-handle");
+        var house = mongoTemplate.save(HouseDocument.builder()
+                .name("Pictures")
+                .createdAt(Instant.now())
+                .members(Map.of("user-1", "OWNER"))
+                .build());
+
+        assertThat(
+                houseRepository.members(house.getId()),
+                contains(new HouseMembership(
+                        "user-1", "user1-handle", HouseRole.OWNER, "https://id.example.test/me.png")));
+    }
+
+    @Test
     void removeMemberDropsThatMemberButLeavesOthers() {
         userRepository.save(new User("user-1", "user1-handle"));
         userRepository.save(new User("user-2", "user2-handle"));

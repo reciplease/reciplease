@@ -17,4 +17,5 @@ public record ExchangeResponse(
         String refreshToken,
         Instant refreshTokenExpiresAt,
         @Schema(requiredMode = REQUIRED) String userId,
-        @Schema(requiredMode = REQUIRED) String handle) {}
+        @Schema(requiredMode = REQUIRED) String handle,
+        @Schema(nullable = true) String picture) {}

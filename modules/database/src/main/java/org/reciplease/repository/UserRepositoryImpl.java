@@ -92,7 +92,25 @@ public class UserRepositoryImpl implements UserRepository {
         if (holder.isPresent() && !holder.get().getId().equals(userId)) {
             throw new HandleTakenException(handle);
         }
-        userMongoRepository.save(
-                UserDocument.builder().id(userId).handle(handle).build());
+        final var picture = userMongoRepository
+                .findById(userId)
+                .map(UserDocument::getPicture)
+                .orElse(null);
+        userMongoRepository.save(UserDocument.builder()
+                .id(userId)
+                .handle(handle)
+                .picture(picture)
+                .build());
+    }
+
+    @Override
+    public void setPicture(final String userId, final String picture) {
+        userMongoRepository
+                .findById(userId)
+                .ifPresent(user -> userMongoRepository.save(UserDocument.builder()
+                        .id(user.getId())
+                        .handle(user.getHandle())
+                        .picture(picture)
+                        .build()));
     }
 }

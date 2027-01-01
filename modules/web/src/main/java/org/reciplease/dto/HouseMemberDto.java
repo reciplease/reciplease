@@ -24,11 +24,15 @@ public class HouseMemberDto {
     @Schema(requiredMode = REQUIRED)
     HouseRole role;
 
+    @Schema(nullable = true)
+    String picture;
+
     public static HouseMemberDto from(final HouseMembership membership) {
         return HouseMemberDto.builder()
                 .userId(membership.userId())
                 .handle(membership.handle())
                 .role(membership.role())
+                .picture(membership.picture())
                 .build();
     }
 }
